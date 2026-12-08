@@ -110,6 +110,57 @@ def walk(F, feats):
     return prob, reasons
 
 
+# ---- SOXX 프리마켓 갭 보정 (20:30 방식 전용) ----
+# 12/9 검증(2025-01~2026-12, 매달 다시 학습): 같은 거래 수에서 적중 54.0%→57.7%, 손익 +308→+435만원, 두 해 모두 개선.
+GX_HOUR = "20:00"   # 백테스트는 20:00 KST까지 알려진 SOXX 가격, 실전은 계산 시점의 최신 가격
+
+
+def soxx_premarket_gap():
+    """세션별 (20:00 KST까지의 SOXX 최신가 / 전일 정규장 종가 - 1)."""
+    from prem import load_h
+    h = load_h("SOXX")
+    close = E.load_daily("SOXX")["Close"].dropna()
+    out = {}
+    for day, g in h.groupby(h.index.date):
+        d = pd.Timestamp(day)
+        bt = pd.Timestamp(f"{day.isoformat()} {GX_HOUR}").tz_localize("Asia/Seoul").tz_convert("America/New_York")
+        k = g[(g.index < bt) & (g.index.hour >= 4)]
+        prev = close[close.index < d]
+        if len(k) and len(prev):
+            out[d] = k["Close"].iloc[-1] / prev.iloc[-1] - 1
+    return pd.Series(out, dtype=float)
+
+
+def adjust_pre(prob, ret, gx):
+    """모델 확률(logit)과 SOXX 프리마켓 갭을 로지스틱으로 합침. 매달 그 전까지의 실제 20:30→08:00 결과로 학습."""
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+    df = pd.DataFrame({"p": prob, "g": gx, "r": ret})
+    ok = df["p"].notna() & df["g"].notna()
+    out = prob.copy()
+    if ok.sum() < 300:
+        return out, None
+    lg = lambda p: np.log(p / (1 - p))
+    X = np.c_[lg(df["p"].clip(0.05, 0.95)), df["g"].clip(-0.15, 0.15)]
+    y = (df["r"] > 0).astype(int).values
+    lab = ok & df["r"].notna()
+    first = df.index[ok][0] + pd.Timedelta(days=365)
+    edges = list(pd.date_range(first.to_period("M").to_timestamp(), df.index[-1] + pd.Timedelta(days=1), freq="MS"))
+    edges.append(df.index[-1] + pd.Timedelta(days=1))
+    mk = lambda: make_pipeline(StandardScaler(), LogisticRegression(C=0.3))
+    for a, b in zip(edges[:-1], edges[1:]):
+        tr = (lab & (df.index < a)).values
+        te = (ok & (df.index >= a) & (df.index < b)).values
+        if te.sum() and tr.sum() >= 200:
+            out[te] = mk().fit(X[tr], y[tr]).predict_proba(X[te])[:, 1]
+    last = df.index[-1]
+    if ok[last]:   # 자가학습: 오늘 밤은 어제까지 결과 전부로
+        tr = (lab & (df.index < last)).values
+        out[last] = mk().fit(X[tr], y[tr]).predict_proba(X[-1:])[:, 1][0]
+    return out, (float(gx[last]) if ok[last] else None)
+
+
 LOG = os.path.join(ROOT, "live_log.csv")
 CUTOFF = {"pre": "20:30", "reg": "23:59"}
 
@@ -187,6 +238,18 @@ def main():
     for mode, feats in (("pre", fp), ("reg", fr)):
         print("모드", mode, "워크포워드 중...")
         prob, reasons = walk(F, feats)
+        if mode == "pre":
+            try:
+                base = prob.copy()
+                prob, gnow = adjust_pre(prob, P["L_pre"], soxx_premarket_gap().reindex(F.index))
+                last_d = F.index[-1]
+                if gnow is not None and reasons.get(last_d) is not None:
+                    reasons[last_d] = [{"name": "SOXX 프리마켓 등락", "value": f"{gnow*100:+.2f}%",
+                                        "dir": "SOXL" if prob[last_d] >= base[last_d] else "SOXS",
+                                        "w": round(abs(float(prob[last_d] - base[last_d])), 3)}] + reasons[last_d][:3]
+                print(f"  SOXX 프리마켓 보정: 오늘 갭 {gnow}, {base[last_d]:.3f} → {prob[last_d]:.3f}")
+            except Exception as e:  # noqa
+                print("SOXX 프리마켓 보정 생략:", e)
         sig = signal(prob.fillna(0.5))
         days = []
         for i, d in enumerate(F.index):
