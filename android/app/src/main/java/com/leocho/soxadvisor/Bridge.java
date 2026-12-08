@@ -1,0 +1,271 @@
+package com.leocho.soxadvisor;
+
+import android.Manifest;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
+import android.text.InputType;
+import android.view.ViewGroup;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.Switch;
+import android.widget.TextView;
+import java.util.Locale;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/**
+ * 웹 화면 ↔ 앱 연결 (window.TossBridge). 키는 웹으로 절대 넘기지 않음.
+ * 주문·자동매매 켜기는 항상 앱 자체 확인 창을 거침 → 웹 화면만으로는 주문이 나갈 수 없음.
+ */
+final class Bridge {
+    private final MainActivity act;
+    private final WebView web;
+    volatile boolean allowed = false;   // HOME 주소의 페이지일 때만 true
+
+    Bridge(MainActivity a, WebView w) { act = a; web = w; }
+
+    private void emit(String kind, JSONObject o) {
+        String js = "window.tossEvt&&tossEvt(" + JSONObject.quote(kind) + "," + o + ")";
+        web.post(() -> web.evaluateJavascript(js, null));
+    }
+
+    private JSONObject ok(boolean ok, String msg) {
+        JSONObject o = new JSONObject();
+        try { o.put("ok", ok); o.put("msg", msg); } catch (Exception ignored) {}
+        return o;
+    }
+
+    private void bg(String kind, Task t) {
+        new Thread(() -> {
+            try { t.run(); }
+            catch (Toss.Err e) { emit(kind, ok(false, e.friendly())); }
+            catch (Exception e) { emit(kind, ok(false, "연결 실패: " + (e.getMessage() == null ? e.toString() : e.getMessage()))); }
+        }).start();
+    }
+    interface Task { void run() throws Exception; }
+
+    private int dp(int v) { return Math.round(v * act.getResources().getDisplayMetrics().density); }
+
+    private LinearLayout box() {
+        LinearLayout l = new LinearLayout(act);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(dp(22), dp(8), dp(22), 0);
+        return l;
+    }
+
+    private EditText field(LinearLayout l, String label, String val, int type) {
+        TextView t = new TextView(act);
+        t.setText(label); t.setPadding(0, dp(12), 0, 0);
+        l.addView(t);
+        EditText e = new EditText(act);
+        e.setInputType(type); e.setSingleLine(true);
+        if (val != null) e.setText(val);
+        l.addView(e, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return e;
+    }
+
+    private Switch sw(LinearLayout l, String label, boolean on) {
+        Switch s = new Switch(act);
+        s.setText(label); s.setChecked(on); s.setPadding(0, dp(12), 0, dp(4));
+        l.addView(s);
+        return s;
+    }
+
+    private void note(LinearLayout l, String s) {
+        TextView t = new TextView(act);
+        t.setText(s); t.setTextSize(13); t.setAlpha(0.7f); t.setPadding(0, dp(10), 0, 0);
+        l.addView(t);
+    }
+
+    // ---------------- 상태 ----------------
+    @JavascriptInterface
+    public String info() {
+        JSONObject o = new JSONObject();
+        if (!allowed) return o.toString();
+        try {
+            SharedPreferences p = Auto.sp(act);
+            o.put("keys", Sec.hasKeys(act));
+            o.put("acct", Sec.get(act, "acctMask"));
+            o.put("set", Auto.settings(act));
+            o.put("next", p.getString("next", ""));
+            o.put("exact", Auto.exactOk(act));
+            o.put("log", new JSONArray(p.getString("log", "[]")));
+            o.put("trades", new JSONArray(p.getString("trades", "[]")));
+            o.put("pos", Auto.pos(act));
+        } catch (Exception ignored) {}
+        return o.toString();
+    }
+
+    // ---------------- 키 입력 ----------------
+    @JavascriptInterface
+    public void setup() {
+        if (!allowed) return;
+        act.runOnUiThread(() -> {
+            LinearLayout l = box();
+            note(l, "토스증권 PC 웹(WTS) → 설정 → Open API에서 발급한 값을 넣으세요. 이 폰 안에만 암호화돼 저장되고, 웹 화면이나 서버로는 보내지 않아요.");
+            int pw = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD;
+            EditText id = field(l, "Client ID", null, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+            EditText sec = field(l, "Client Secret", null, pw);
+            new AlertDialog.Builder(act).setTitle("토스증권 연결").setView(l)
+                    .setNegativeButton("취소", null)
+                    .setPositiveButton("연결", (d, w) -> {
+                        String a = id.getText().toString().trim(), b = sec.getText().toString().trim();
+                        if (a.isEmpty() || b.isEmpty()) { emit("setup", ok(false, "두 칸을 모두 넣어 주세요")); return; }
+                        Sec.put(act, "id", a); Sec.put(act, "secret", b);
+                        Sec.put(act, "tok", null); Sec.put(act, "tokExp", null); Sec.put(act, "acct", null); Sec.put(act, "acctMask", null);
+                        test();
+                    }).show();
+        });
+    }
+
+    /** 토큰 발급 + 계좌 조회. 계좌가 여러 개면 고르게 함 */
+    @JavascriptInterface
+    public void test() {
+        if (!allowed) return;
+        bg("setup", () -> {
+            Toss api = new Toss(act);
+            JSONArray l = api.accounts();
+            if (l.length() == 0) { emit("setup", ok(false, "토스증권 계좌를 찾지 못했어요")); return; }
+            if (l.length() == 1) { api.setAccount(l.getJSONObject(0)); emit("setup", ok(true, "연결됐어요 · 계좌 " + Sec.get(act, "acctMask"))); return; }
+            String[] names = new String[l.length()];
+            for (int i = 0; i < l.length(); i++) names[i] = Toss.mask(l.getJSONObject(i).optString("accountNo")) + " " + l.getJSONObject(i).optString("accountType");
+            act.runOnUiThread(() -> new AlertDialog.Builder(act).setTitle("미국 주식을 사고팔 계좌")
+                    .setItems(names, (d, w) -> {
+                        try { api.setAccount(l.getJSONObject(w)); } catch (Exception ignored) {}
+                        emit("setup", ok(true, "연결됐어요 · 계좌 " + Sec.get(act, "acctMask")));
+                    }).show());
+        });
+    }
+
+    @JavascriptInterface
+    public void forget() {
+        if (!allowed) return;
+        act.runOnUiThread(() -> new AlertDialog.Builder(act).setTitle("연결 해제")
+                .setMessage("이 폰에 저장된 토스증권 키를 지우고 자동매매도 꺼요.")
+                .setNegativeButton("취소", null)
+                .setPositiveButton("해제", (d, w) -> {
+                    Sec.clear(act);
+                    Auto.sp(act).edit().putBoolean("on", false).apply();
+                    Auto.schedule(act);
+                    emit("setup", ok(true, "연결을 해제했어요"));
+                }).show());
+    }
+
+    // ---------------- 잔고 ----------------
+    @JavascriptInterface
+    public void holdings() {
+        if (!allowed) return;
+        bg("holdings", () -> {
+            JSONArray h = new Toss(act).holdings();
+            JSONArray out = new JSONArray();
+            for (int i = 0; i < h.length(); i++) {
+                JSONObject x = h.getJSONObject(i), y = new JSONObject();
+                String s = x.optString("symbol").toUpperCase(Locale.US);
+                if (!s.equals("SOXL") && !s.equals("SOXS")) continue;
+                y.put("symbol", s);
+                y.put("qty", x.optString("quantity"));
+                y.put("avg", x.optString("averagePurchasePrice"));
+                y.put("last", x.optString("lastPrice"));
+                out.put(y);
+            }
+            JSONObject r = ok(true, out.length() == 0 ? "SOXL·SOXS 보유가 없어요" : "잔고를 불러왔어요");
+            r.put("items", out);
+            emit("holdings", r);
+        });
+    }
+
+    // ---------------- 확인 후 주문 ----------------
+    @JavascriptInterface
+    public void order(String sym, String side, String price, String qty) {
+        if (!allowed) return;
+        if (!("SOXL".equals(sym) || "SOXS".equals(sym)) || !("BUY".equals(side) || "SELL".equals(side))) return;
+        act.runOnUiThread(() -> {
+            LinearLayout l = box();
+            EditText p = field(l, "지정가 ($)", price, InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+            EditText q = field(l, "수량 (주)", qty, InputType.TYPE_CLASS_NUMBER);
+            note(l, "토스증권 계좌 " + Sec.get(act, "acctMask") + "로 실제 주문이 나가요. 당일 유효 지정가예요.");
+            String verb = side.equals("BUY") ? "매수" : "매도";
+            new AlertDialog.Builder(act).setTitle(sym + " " + verb + " 주문").setView(l)
+                    .setNegativeButton("취소", null)
+                    .setPositiveButton(verb + " 주문", (d, w) -> {
+                        double pr; long qn;
+                        try { pr = Double.parseDouble(p.getText().toString()); qn = Long.parseLong(q.getText().toString()); }
+                        catch (Exception e) { emit("order", ok(false, "가격과 수량을 확인해 주세요")); return; }
+                        if (pr <= 0 || qn <= 0) { emit("order", ok(false, "가격과 수량을 확인해 주세요")); return; }
+                        bg("order", () -> {
+                            String id = new Toss(act).order(sym, side, pr, qn, null);
+                            Auto.log(act, "직접 주문: " + sym + " " + qn + "주 $" + Toss.px(pr) + " " + verb);
+                            emit("order", ok(true, verb + " 주문을 넣었어요 (" + sym + " " + qn + "주 $" + Toss.px(pr) + "). 체결은 토스 앱에서 확인하세요"));
+                        });
+                    }).show();
+        });
+    }
+
+    // ---------------- 자동매매 설정 ----------------
+    @JavascriptInterface
+    public void autoSettings() {
+        if (!allowed) return;
+        act.runOnUiThread(() -> {
+            SharedPreferences p = Auto.sp(act);
+            LinearLayout l = box();
+            Switch on = sw(l, "자동매매 켜기 (20:30 방식)", p.getBoolean("on", false));
+            Switch dry = sw(l, "모의 실행 (실제 주문 없이 알림만)", p.getBoolean("dry", true));
+            Switch strong = sw(l, "강한 신호(★)일 때만 사기", p.getBoolean("strong", false));
+            EditText amt = field(l, "1회 매수 금액 (만원, 최대)", String.valueOf(p.getInt("amt", 100)), InputType.TYPE_CLASS_NUMBER);
+            note(l, "평일 20:31에 신호대로 지정가(현재가 +0.5%) 매수, 다음날 08:01에 자동매매로 산 수량만 지정가(−0.5%) 매도해요. 관망 날은 쉬어요. 하루 1번만 사고, 물타기는 하지 않아요. 폰이 꺼져 있거나 인터넷이 끊기면 실행되지 않아요.");
+            new AlertDialog.Builder(act).setTitle("자동매매 설정").setView(l)
+                    .setNegativeButton("취소", null)
+                    .setPositiveButton("저장", (d, w) -> {
+                        int a;
+                        try { a = Integer.parseInt(amt.getText().toString().trim()); } catch (Exception e) { a = -1; }
+                        if (a < 1 || a > 100000) { emit("auto", ok(false, "금액은 1만원 이상으로 넣어 주세요")); return; }
+                        boolean wantLive = on.isChecked() && !dry.isChecked();
+                        if (wantLive && !Sec.hasKeys(act)) { emit("auto", ok(false, "실제 주문은 토스증권 연결 후에 켤 수 있어요")); return; }
+                        int fa = a;
+                        Runnable save = () -> {
+                            p.edit().putBoolean("on", on.isChecked()).putBoolean("dry", dry.isChecked())
+                                    .putBoolean("strong", strong.isChecked()).putInt("amt", fa).apply();
+                            Auto.schedule(act);
+                            Auto.log(act, on.isChecked() ? "자동매매 켬 (" + (dry.isChecked() ? "모의" : "실제 주문") + ", 1회 " + fa + "만원)" : "자동매매 끔");
+                            if (on.isChecked()) askPermissions();
+                            emit("auto", ok(true, on.isChecked() ? (dry.isChecked() ? "모의 자동매매를 켰어요" : "실제 자동매매를 켰어요") : "자동매매를 껐어요"));
+                        };
+                        if (wantLive && (p.getBoolean("dry", true) || !p.getBoolean("on", false))) {
+                            new AlertDialog.Builder(act).setTitle("실제 주문을 켤까요?")
+                                    .setMessage("매일 밤 최대 " + fa + "만원어치를 토스증권 계좌 " + Sec.get(act, "acctMask") + "로 자동 주문해요. 손실이 날 수 있고, 이 신호의 과거 적중률은 50%대예요. 언제든 여기서 끌 수 있어요.")
+                                    .setNegativeButton("취소", null)
+                                    .setPositiveButton("실제 주문 켜기", (d2, w2) -> save.run()).show();
+                        } else save.run();
+                    }).show();
+        });
+    }
+
+    private void askPermissions() {
+        if (Build.VERSION.SDK_INT >= 33 && act.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            act.requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 7);
+        if (!Auto.exactOk(act)) {
+            new AlertDialog.Builder(act).setTitle("정확한 시각 실행 허용")
+                    .setMessage("20:31·08:01에 맞춰 실행하려면 '알람 및 리마인더' 권한이 필요해요. 허용하지 않으면 몇 분 늦게 실행될 수 있어요.")
+                    .setNegativeButton("나중에", null)
+                    .setPositiveButton("허용하러 가기", (d, w) -> {
+                        try { act.startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + act.getPackageName()))); } catch (Exception ignored) {}
+                    }).show();
+        }
+    }
+
+    /** 지금 오늘 밤 매수 점검을 모의로 실행 (실제 주문 없음) */
+    @JavascriptInterface
+    public void dryRun() {
+        if (!allowed) return;
+        new Thread(() -> {
+            Auto.run(act, "B", true);
+            emit("auto", ok(true, "점검을 마쳤어요. 아래 기록을 보세요"));
+        }).start();
+    }
+}
