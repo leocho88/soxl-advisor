@@ -9,6 +9,12 @@ android {
         versionCode Integer.parseInt(System.getenv("VERSION_CODE") ?: "1")
         versionName "1.0." + (System.getenv("VERSION_CODE") ?: "1")
     }
+    // 고정 서명 키(GitHub 비밀값 SIGNING_KEY)가 있으면 그것으로 서명 → 새 버전을 덮어쓰기 설치 가능
+    def ks = file("../sox.jks")
+    if (ks.exists()) {
+        signingConfigs { fixed { storeFile ks; storePassword "soxadvisor-sign"; keyAlias "sox"; keyPassword "soxadvisor-sign" } }
+        buildTypes { debug { signingConfig signingConfigs.fixed } }
+    }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 dependencies { implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.1.0' }

@@ -14,6 +14,10 @@ jobs:
         with: { distribution: temurin, java-version: "17" }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.9" }
+      - name: Signing key
+        env: { SIGNING_KEY: "${{ secrets.SIGNING_KEY }}" }
+        run: |
+          if [ -n "$SIGNING_KEY" ]; then echo "$SIGNING_KEY" | base64 -d > android/sox.jks; echo "fixed key"; else echo "::warning::SIGNING_KEY 없음 - 임시 키로 서명"; fi
       - name: Build APK
         working-directory: android
         env: { VERSION_CODE: "${{ github.run_number }}" }
