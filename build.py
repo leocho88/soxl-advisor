@@ -174,7 +174,7 @@ def main():
                 if s:
                     k = "L" if s > 0 else "S"
                     bp, spx = P.at[d, k + "_b"], P.at[d, k + "_s"]
-            elif mode == "pre" and len(P) and d > P.index[0]:
+            elif mode == "pre" and len(P) and d > P.index[-1]:
                 rl, rs, src = np.nan, np.nan, "대기"   # 08:00 매도 전
             else:
                 if s:

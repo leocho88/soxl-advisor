@@ -13,12 +13,23 @@ def pre_returns(t):
         buy_t=(pd.Timestamp(d.isoformat()+" 20:30").tz_localize("Asia/Seoul")).tz_convert("America/New_York")
         sell_t=(pd.Timestamp((pd.Timestamp(d)+pd.Timedelta(days=1)).date().isoformat()+" 08:00").tz_localize("Asia/Seoul")).tz_convert("America/New_York")
         # KST D 20:30 = ET D 06:30/07:30 (same date D)
-        hb=buy_t.floor("h"); 
+        hb=buy_t.floor("h")
         b=g[g.index==hb]
+        if len(b):
+            bp=(b.Open.iloc[0]+b.Close.iloc[0])/2
+        else:  # 해당 시간 봉이 없으면 그 뒤 첫 봉 시가
+            b=g[g.index>hb]
+            if len(b)==0: continue
+            bp=b.Open.iloc[0]
         s=g[g.index==sell_t.floor("h")]
-        if len(b)==0 or len(s)==0: continue
-        bp=(b.Open.iloc[0]+b.Close.iloc[0])/2
-        sp=s.Open.iloc[0]
+        if len(s):
+            sp=s.Open.iloc[0]
+        elif h.index[-1]>=sell_t:  # 조기 폐장 등: 매도 시각 전 마지막 체결가
+            s=g[g.index<sell_t.floor("h")]
+            if len(s)==0: continue
+            sp=s.Close.iloc[-1]
+        else:
+            continue  # 아직 매도 전
         out[pd.Timestamp(d)]=(bp,sp)
     df=pd.DataFrame(out,index=["buy","sell"]).T
     df["ret"]=df.sell/df.buy-1
