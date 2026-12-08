@@ -198,7 +198,7 @@ function today(){
   const why=t.pick==='관망'?`오를 확률 ${p.toFixed(0)}%로 방향이 애매해요`:`SOXL이 ${t.pick==='SOXL'?'오를':'내릴'} 확률 ${(t.pick==='SOXL'?p:100-p).toFixed(0)}%`;
   const r=(t.reasons||[]).slice(0,3).map(r=>`<li><span>${esc(r.name)} ${esc(r.value)}</span><span class="${r.dir==='SOXL'?'up':'dn'}">${esc(r.dir)} 쪽</span></li>`).join('');
   $('today').innerHTML=`<div class="date">${kd(t.date)} ${mode==='pre'?'밤 8시 30분':'밤 정규장'}</div>
-   <h1 class="say">${say}</h1><p class="why1">${why}</p>${mode==='pre'&&+DATA.generated.slice(11,13)<16?'<p class="badge" style="margin-top:10px">아시아 장 마감 전 잠정 신호예요. 저녁 7시 40분쯤 다시 계산돼요</p>':''}
+   <h1 class="say">${say}</h1><p class="why1">${why}</p>${mode==='pre'&&+DATA.generated.slice(11,13)<19?'<p class="badge" style="margin-top:10px">잠정 신호예요. 저녁 7시 40분쯤 프리마켓까지 반영해 다시 계산돼요</p>':''}
    <div class="gauge"><i style="left:${Math.min(97,Math.max(3,p))}%"></i></div>
    <div class="glab"><span>SOXS</span><span class="badge ${k}">${lvl}</span><span>SOXL</span></div>
    ${r?`<details><summary>왜 이렇게 판단했나요?</summary><ul class="rows">${r}</ul></details>`:''}`;

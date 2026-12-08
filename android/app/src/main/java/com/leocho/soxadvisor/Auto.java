@@ -156,7 +156,7 @@ final class Auto {
         JSONObject t = days.getJSONObject(days.length() - 1);
         if (!session.equals(t.optString("date"))) return "오늘 신호가 아직 없어요";
         String gen = d.optString("generated");          // "yyyy-MM-dd HH:mm" KST
-        if (!gen.startsWith(today) || gen.length() < 13 || Integer.parseInt(gen.substring(11, 13)) < 16)
+        if (!gen.startsWith(today) || gen.length() < 13 || Integer.parseInt(gen.substring(11, 13)) < 19)
             return "최신 신호(저녁 계산)가 아직 안 올라왔어요 (" + gen + ")";
         out[0] = t;
         String pick = t.optString("pick");
