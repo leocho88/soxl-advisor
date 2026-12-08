@@ -16,7 +16,8 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 SITE = os.path.join(ROOT, "site")
 os.makedirs(SITE, exist_ok=True)
 
-THRESH = 0.07          # 확신 기준: 확률이 57% 이상/43% 이하일 때만 매수 추천 (개발 구간에서 선택)
+THRESH = 0.05          # 확신 기준: 확률 55% 이상 SOXL / 45% 이하 SOXS (개발 구간에서 선택)
+STRONG = 0.09          # 강한 신호: 59% 이상 / 41% 이하
 START = "2014-01-01"   # 워크포워드 시작
 HOLDOUT = "2025-12-08" # 이 날짜 이후는 로직 선택에 쓰지 않은 시험 구간
 
@@ -68,7 +69,8 @@ def fit_predict(F, feats, train_mask, pred_mask, with_reason=False):
     m = lgb.LGBMClassifier(n_estimators=200, learning_rate=0.03, num_leaves=7, min_child_samples=80,
                            subsample=0.8, subsample_freq=1, colsample_bytree=0.6, reg_lambda=5.0,
                            random_state=7, verbose=-1)
-    m.fit(Xtr.fillna(med), ytr)
+    w = F["L_oc"].abs()[train_mask][ok]
+    m.fit(Xtr.fillna(med), ytr, sample_weight=w.clip(upper=w.quantile(0.95)))  # 큰 움직임에 가중
     Xp = X[pred_mask].fillna(med)
     p = m.predict_proba(Xp)[:, 1]
     reasons = None
@@ -154,7 +156,7 @@ def main():
     except Exception as e:  # noqa
         print("시세 정보 생략:", e)
     out = {"session": session.strftime("%Y-%m-%d"), "quote": quote, "generated": pd.Timestamp.now(tz="Asia/Seoul").strftime("%Y-%m-%d %H:%M"),
-           "thresh": THRESH, "holdout": HOLDOUT, "cost": E.COST, "stake": E.STAKE, "modes": {}}
+           "thresh": THRESH, "strong": STRONG, "holdout": HOLDOUT, "cost": E.COST, "stake": E.STAKE, "modes": {}}
     for mode, feats in (("pre", fp), ("reg", fr)):
         print("모드", mode, "워크포워드 중...")
         prob, reasons = walk(F, feats)
@@ -176,10 +178,13 @@ def main():
                 hit = bool(np.sign(rl) == s) if s else None
             days.append({"date": d.strftime("%Y-%m-%d"), "pick": pick, "prob": round(float(prob[d]), 3),
                          "pnl": pnl, "hit": hit, "src": src,
+                         "strong": bool(abs(prob[d] - 0.5) >= STRONG),
                          "lret": None if pd.isna(rl) else round(float(rl) * 100, 2),
                          "sret": None if pd.isna(rs) else round(float(rs) * 100, 2),
                          "reasons": reasons.get(d)})
+        strong = [x for x in days if x["strong"]]
         stats = {"dev": summarize(days, START, HOLDOUT), "hold": summarize(days, HOLDOUT),
+                 "dev_strong": summarize(strong, START, HOLDOUT), "hold_strong": summarize(strong, HOLDOUT),
                  "last12m": summarize(days, (session - pd.Timedelta(days=365)).strftime("%Y-%m-%d"))}
         yearly = {}
         for y in range(2014, session.year + 1):

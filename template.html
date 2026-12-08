@@ -40,8 +40,8 @@ button:focus-visible{outline:3px solid var(--S);outline-offset:2px}
 .hero .tk{font-size:clamp(84px,14vw,150px);font-weight:700;line-height:.95;letter-spacing:.01em}
 .hero .tail{font-size:24px;font-weight:700}
 .meter{margin-top:18px}
-.bar{position:relative;height:14px;border-radius:7px;background:linear-gradient(90deg,#9ec0ff,#ffffff55 43%,#ffffff55 57%,#ffb3bb)}
-.zone{position:absolute;top:-4px;bottom:-4px;left:43%;width:14%;border:2px dashed #ffffffaa;border-radius:6px}
+.bar{position:relative;height:14px;border-radius:7px;background:linear-gradient(90deg,#9ec0ff,#ffffff55 45%,#ffffff55 55%,#ffb3bb)}
+.zone{position:absolute;top:-4px;bottom:-4px;left:45%;width:10%;border:2px dashed #ffffffaa;border-radius:6px}
 .pin{position:absolute;top:-7px;width:6px;height:28px;margin-left:-3px;background:#fff;border-radius:3px;box-shadow:0 1px 4px #0006}
 .mlab{display:flex;justify-content:space-between;gap:8px;font-size:13px;opacity:.9;margin-top:6px}
 .why{margin-top:16px;background:#ffffff1f;border-radius:14px;padding:12px 14px;font-size:14px}
@@ -111,7 +111,7 @@ table.yr th{color:var(--mute);font-weight:500;font-size:13px}
         <div class="nav"><button id="prev" aria-label="이전 달">‹</button><span class="m num" id="mon"></span><button id="next" aria-label="다음 달">›</button></div>
       </div>
       <div class="cal" id="cal"></div>
-      <p class="note">날짜를 누르면 그날의 추천 이유가 나와요. 숫자는 200만원 기준 손익(만원)이고, 비용을 뺀 값이에요.</p>
+      <p class="note">★는 강한 신호예요. 날짜를 누르면 그날의 추천 이유가 나와요. 숫자는 200만원 기준 손익(만원)이고, 비용을 뺀 값이에요.</p>
     </section>
     <section class="card detail" id="detail"></section>
   </div>
@@ -131,8 +131,9 @@ table.yr th{color:var(--mute);font-weight:500;font-size:13px}
   <section class="card sec legal">
     <h2>읽기 전에</h2>
     <p>• 매일 그날 결정 시점에 알 수 있었던 정보만으로 다시 학습해서 추천을 만들었어요. 정보는 미국 전일 종가까지와 한국·일본·대만 당일 장, 정규장 방식은 시초가 갭까지예요. 학습은 매달 새로 해요.</p>
-    <p>• 모델이 계산한 SOXL 상승 확률이 57% 이상이면 SOXL, 43% 이하면 SOXS를 추천하고, 그 사이는 관망이에요. 이 기준은 2014년~2025년 11월 개발 구간에서만 정했어요.</p>
+    <p>• 모델이 계산한 SOXL 상승 확률이 55% 이상이면 SOXL, 45% 이하면 SOXS를 추천하고, 그 사이는 관망이에요. 59% 이상이나 41% 이하는 강한 신호(★)로 표시해요. 모델은 움직임이 컸던 날에 더 큰 비중을 두고 학습해요. 이 기준은 2014년~2025년 11월 개발 구간에서만 정했어요.</p>
     <p>• 20:30→08:00 방식의 손익은 최근 2년은 시간봉 실제 가격으로 계산했어요. 그 이전은 정규장 시가→종가로 근사했어요. 비용은 왕복 0.25%로 가정했어요.</p>
+    <p>• 손절·익절 규칙(3~15% 손절, 5~20% 익절, 30가지 조합)도 시간봉으로 검증했어요. 3~5% 손절은 성적을 크게 깎았고, 나머지 조합도 두 구간 모두에서 일관되게 나아지지 않아서 넣지 않았어요. 큰 사고를 막기 위한 10% 안전 손절 정도는 성적을 거의 해치지 않았어요.</p>
     <p>• 하루 방향 예측은 본질적으로 어려워서 적중률 55% 안팎이 현실적인 수준이에요. SOXL/SOXS는 3배 레버리지 상품이라 하루에도 10% 넘게 움직일 수 있어요. 이 페이지는 참고용 신호이고 투자 권유가 아니며, 손실 책임은 본인에게 있어요.</p>
   </section>
 </div>
@@ -159,7 +160,7 @@ function hero(){
   const why=(t.reasons||[]).map(r=>`<li>${esc(r.name)} <b>${esc(r.value)}</b> → ${esc(r.dir)} 쪽</li>`).join('');
   $('hero').className='card hero '+c;
   $('hero').innerHTML=`<div class="when">${kd(t.date)} ${time}</div>
-  <div class="lead">${t.pick==='관망'?'오늘의 신호는':'추천 매수는'}</div>
+  <div class="lead">${t.pick==='관망'?'오늘의 신호는':(t.strong?'강한 신호, 추천 매수는':'추천 매수는')}</div>
   <div class="big"><span class="tk">${t.pick}</span><span class="tail">${t.pick==='관망'?'이에요.':'입니다.'}</span></div>
   <div class="meter"><div class="bar"><div class="zone"></div><div class="pin" style="left:${Math.min(98,Math.max(2,p))}%"></div></div>
   <div class="mlab"><span>SOXS 쪽</span><span class="num" style="font-size:16px">SOXL 상승 확률 ${p.toFixed(1)}%</span><span>SOXL 쪽</span></div></div>
@@ -183,6 +184,8 @@ function stats(){
   $('stats').innerHTML=box((h.hit??'-')+'%','시험 구간 적중률')+box(sgn(h.pnl),'시험 구간 손익(만원)',h.pnl>0?'pos':'neg')
    +box((d.hit??'-')+'%','개발 구간 적중률 (2014~)')+box(sgn(d.pnl),'개발 구간 손익(만원)',d.pnl>0?'pos':'neg')
    +box(sgn(h.mdd),'시험 구간 최대 낙폭(만원)','neg')+box(`${h.trades??0}/${h.days??0}`,'시험 구간 매수일/전체일');
+  const ds=s.dev_strong||{},hs=s.hold_strong||{};
+  $('stats').innerHTML+=`<div class="st" style="grid-column:1/-1"><div class="k">강한 신호만 따랐다면 (확률 59% 이상/41% 이하)</div><div class="num" style="font-size:20px;font-weight:600">개발 ${ds.hit??'-'}% · ${ds.trades??0}회 · ${sgn(ds.pnl)}만원 &nbsp;|&nbsp; 시험 ${hs.hit??'-'}% · ${hs.trades??0}회 · ${sgn(hs.pnl)}만원</div></div>`;
   $('statnote').textContent=`시험 구간은 ${DATA.holdout} 이후예요. 관망한 날은 적중률에서 빠져요.`;
 }
 function months(){return [...new Set(M().days.map(x=>x.date.slice(0,7)))]}
@@ -200,7 +203,7 @@ function cal(){
     const k=`${ym}-${String(d).padStart(2,'0')}`,x=map[k];
     if(!x){h+=`<div class="day empty"><span class="d num">${d}</span></div>`;continue}
     const pn=x.pnl==null?`<span class="w">대기</span>`:(x.pick==='관망'?`<span class="w">쉼</span>`:`<span class="p num ${x.pnl>0?'pos':'neg'}">${sgn(x.pnl)}</span>`);
-    h+=`<button class="day${sel===k?' sel':''}" data-k="${k}"><span class="d num">${d}</span><span class="chip tk ${cls(x.pick)}">${x.pick}</span>${pn}</button>`;
+    h+=`<button class="day${sel===k?' sel':''}" data-k="${k}"><span class="d num">${d}</span><span class="chip tk ${cls(x.pick)}">${x.pick}${x.strong&&x.pick!=='관망'?'★':''}</span>${pn}</button>`;
   }
   $('cal').innerHTML=h;
 }
