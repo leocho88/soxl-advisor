@@ -101,7 +101,33 @@ def walk(F, feats):
         if r:
             for d, rr in zip(F.index[te], r):
                 reasons[d] = rr
+    # 자가학습: 마지막(오늘 밤) 예측은 어제까지 확정된 모든 결과로 다시 학습
+    tr = F["L_oc"].notna() & (F.index < F.index[-1])
+    te = F.index == F.index[-1]
+    p, r = fit_predict(F, feats, tr, te, with_reason=True)
+    prob[te] = p
+    reasons[F.index[-1]] = r[0]
     return prob, reasons
+
+
+LOG = os.path.join(ROOT, "live_log.csv")
+CUTOFF = {"pre": "20:30", "reg": "23:59"}
+
+
+def update_live_log(session, mode, pick, prob):
+    """실전 예측 기록: 매수 시각 전까지의 마지막 예측만 남긴다(사후 수정 불가)."""
+    now = pd.Timestamp.now(tz="Asia/Seoul")
+    cut = pd.Timestamp(f"{session:%Y-%m-%d} {CUTOFF[mode]}").tz_localize("Asia/Seoul")
+    cols = ["session", "mode", "pick", "prob", "generated"]
+    log = pd.read_csv(LOG, dtype=str) if os.path.exists(LOG) else pd.DataFrame(columns=cols)
+    if now >= cut:
+        return log
+    key = (log["session"] == f"{session:%Y-%m-%d}") & (log["mode"] == mode)
+    log = log[~key]
+    row = pd.DataFrame([[f"{session:%Y-%m-%d}", mode, pick, f"{prob:.3f}", now.strftime("%Y-%m-%d %H:%M")]], columns=cols)
+    log = pd.concat([log, row]).sort_values(["session", "mode"])
+    log.to_csv(LOG, index=False)
+    return log
 
 
 def signal(p):
@@ -206,6 +232,8 @@ def main():
         out["modes"][mode] = {"days": recent, "stats": stats, "yearly": yearly,
                               "pm_note": pm_note if mode == "reg" else None}
         t = days[-1]
+        live = update_live_log(session, mode, t["pick"], t["prob"])
+        out["modes"][mode]["live"] = [r for r in live[live["mode"] == mode].to_dict("records")]
         print(f"  {t['date']} 추천: {t['pick']} (SOXL 상승확률 {t['prob']*100:.1f}%)")
         print("  개발:", stats["dev"]); print("  시험:", stats["hold"])
 

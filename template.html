@@ -92,6 +92,12 @@ th{color:var(--g5);font-weight:500}th:first-child,td:first-child{text-align:left
 .act{margin-top:18px;border-radius:18px;padding:18px;background:var(--g1)}
 .act .v{font-size:24px;font-weight:700;margin:0 0 6px}
 .act ol{margin:8px 0 0;padding-left:20px;color:var(--g7)}.act li{margin:4px 0}
+.mini{font:inherit;font-size:15px;font-weight:600;color:var(--blue);background:var(--bluebg);border:0;border-radius:10px;min-height:40px;padding:0 14px;cursor:pointer}
+.jl li{cursor:pointer}.jl .tag{font-size:12px;font-weight:700;border-radius:6px;padding:2px 6px;margin-left:6px}
+.tag.ok{background:var(--redbg);color:var(--red)}.tag.no{background:var(--bluebg);color:var(--blue)}.tag.off{background:var(--g1);color:var(--g7)}
+.why2 li{display:block;padding:8px 0;border-bottom:1px solid var(--g1);color:var(--g7)}
+.why2 li b{color:var(--g9)}
+.btn.pri{background:var(--blue);color:#fff}
 .foot{text-align:center;font-size:13px;color:var(--g5);padding:8px 24px}
 .dim{position:fixed;inset:0;background:#0007;display:none;z-index:9}
 .dim.on{display:block}
@@ -126,6 +132,15 @@ th{color:var(--g5);font-weight:500}th:first-child,td:first-child{text-align:left
     <div id="advice"></div>
   </section>
   <section class="card" id="trust"></section>
+  <section class="card" id="journal">
+    <div class="calh"><h2 class="h">내 매매일지</h2><button class="mini" id="jAdd">+ 기록</button></div>
+    <div id="jSum"></div><ul class="rows jl" id="jList"></ul>
+    <details><summary>백업하기</summary><div class="small">
+      <p>일지는 이 기기에만 저장돼요. 앱을 지우기 전에 복사해서 보관하세요.</p>
+      <button class="btn" id="jExp" style="margin-top:4px">일지 복사하기</button>
+      <textarea id="jImp" rows="3" placeholder="복사해 둔 일지를 붙여넣고 아래 버튼을 누르세요" style="width:100%;margin-top:10px;font:inherit;font-size:14px;border-radius:12px;border:1px solid var(--g2);background:var(--g1);color:var(--g9);padding:10px"></textarea>
+      <button class="btn" id="jImpB">붙여넣은 일지 불러오기</button></div></details>
+  </section>
 
   <section class="card">
     <div class="calh"><h2 class="h">날짜별 기록</h2>
@@ -141,7 +156,8 @@ th{color:var(--g5);font-weight:500}th:first-child,td:first-child{text-align:left
     <details><summary>연도별 성적</summary><div style="overflow-x:auto"><table id="yr"></table></div></details>
     <details><summary>어떻게 계산했나요?</summary><div class="small">
       <p>미국·아시아 반도체 흐름 등 60여 개 지표로 SOXL이 오를 확률을 계산해요. 55% 이상이면 SOXL, 45% 이하면 SOXS, 그 사이는 쉬어가요.</p>
-      <p>모든 날짜는 그날 알 수 있던 정보로만 다시 계산했어요. 손익은 200만원 기준이고 수수료·환전 비용 0.25%를 뺐어요.</p>
+      <p>자가학습: 계산할 때마다 어제까지 확정된 결과를 모두 넣어 모델을 다시 학습해요. 매일의 추천은 실전 기록으로 저장해서, 시간이 지날수록 실제 성적이 쌓여요.</p>
+      <p>과거 날짜는 그날 알 수 있던 정보로만 다시 계산했어요. 손익은 200만원 기준이고 수수료·환전 비용 0.25%를 뺐어요.</p>
       <p>들고 있는 종목을 다음 날까지 계속 들고 가거나, 손실 중에 물타기를 하는 6가지 방법도 2024년부터 실제 시간대 가격으로 시험했어요. 모두 매일 정리하는 것보다 손실과 낙폭이 컸어요.</p>
       <p>손절 규칙도 시험해 봤지만, 3~5% 손절은 오히려 손해였어요. 쓴다면 큰 사고 대비용 10% 정도만 권해요.</p>
     </div></details>
@@ -244,6 +260,94 @@ function advise(){
   $('advice').innerHTML=`<div class="act"><p class="v ${c==='L'?'up':c==='S'?'dn':''}">${esc(v)}</p><ol>${steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>
    ${target&&isFinite(worst)?`<p class="small" style="margin:10px 0 0">${Math.round(target)}만원이면 최근 2년 가장 나빴던 하루 기준 ${Math.round(target*worst)}만원까지 잃을 수 있어요.</p>`:''}</div>`;
 }
+
+// ---------- 실전 예측 기록 ----------
+function liveStats(){
+  const L=(M().live||[]),byD=Object.fromEntries(M().days.map(x=>[x.date,x]));
+  let n=0,w=0,p=0,done=0;
+  L.forEach(r=>{const d=byD[r.session];if(!d||d.lret==null)return;done++;if(r.pick==='관망')return;
+    const ret=r.pick==='SOXL'?d.lret:d.sret;n++;if(ret>0)w++;p+=(ret/100-DATA.cost)*DATA.stake/1e4});
+  return {logged:L.length,done,n,w,p,since:L.length?L[0].session:null};
+}
+function liveBox(){
+  const s=liveStats();if(!s.logged)return '';
+  return `<div class="light" style="margin:14px 0 0;display:block"><b>실전 기록</b> <span class="small">${esc(s.since)}부터 매일 저장</span>
+   <p>${s.n?`${s.n}번 매수 중 ${s.w}번 맞힘 · <b class="${s.p>0?'up':'dn'}">${won(s.p)}</b>`:`${s.logged}일 기록, 아직 결과가 나온 매수가 없어요`}</p>
+   <p style="font-size:13px">매일 추천을 바꿀 수 없게 저장해 두고, 결과가 나오면 백테스트와 따로 채점해요.</p></div>`;
+}
+// ---------- 매매일지 ----------
+const JK='sx-journal';
+const jClean=x=>({id:String(x.id).slice(0,20),mode:x.mode==='reg'?'reg':'pre',date:/^\d{4}-\d{2}-\d{2}$/.test(x.date)?x.date:'2000-01-01',tk:x.tk==='SOXS'?'SOXS':'SOXL',buy:+x.buy||0,sell:+x.sell||null,qty:+x.qty||0,memo:String(x.memo||'').slice(0,200)});
+const jLoad=()=>{try{return JSON.parse(localStorage.getItem(JK)||'[]').map(jClean)}catch(e){return []}};
+const jSave=a=>{try{localStorage.setItem(JK,JSON.stringify(a))}catch(e){toast('저장할 수 없어요')}};
+const fx=()=>(DATA.quote||{}).krw||1300;
+function jCalc(e){
+  const d=(DATA.modes[e.mode]||M()).days.find(x=>x.date===e.date);
+  const pnl=e.sell?(e.sell-e.buy)*e.qty*fx()/1e4:null;
+  const R=[];let tag='off',tagT='관망일 매매';
+  if(!d){tagT='추천 기록 없음';R.push('그날 추천 기록이 없어요. 2년보다 오래됐거나 휴장일이에요')}
+  else if(d.pick==='관망'){R.push(`그날 추천은 <b>관망</b>이었어요. 쉬어가는 날 매매했어요`);}
+  else if(d.pick!==e.tk){tagT='추천과 다름';const r=d.pick==='SOXL'?d.lret:d.sret;
+    R.push(`추천은 <b>${J(d.pick,'이었는데','였는데')}</b> ${J(e.tk,'을','를')} 샀어요${r!=null?`. 추천대로였다면 그날 ${pc(r)}`:''}`);}
+  else{
+    if(d.hit===true){tag='ok';tagT='추천대로·맞힘';R.push('추천대로 매매했고 방향도 맞혔어요')}
+    else if(d.hit===false){tag='no';tagT='추천대로·빗나감';
+      R.push(`모델 예측이 빗나갔어요. 그날 SOXL ${pc(d.lret)}, SOXS ${pc(d.sret)}`);
+      (d.reasons||[]).filter(r=>r.dir===d.pick).slice(0,2).forEach(r=>R.push(`판단 근거였던 <b>${esc(r.name)} ${esc(r.value)}</b>가 이번에는 통하지 않았어요`));}
+    else{tagT='추천대로·결과 대기'}
+    const conf=Math.abs(d.prob-.5)*100;R.push(conf>=9?`확신이 강한 신호였어요 (SOXL 오를 확률 ${(d.prob*100).toFixed(0)}%)`:`확신이 보통인 신호였어요 (SOXL 오를 확률 ${(d.prob*100).toFixed(0)}%). 이런 날은 비중을 줄이는 것도 방법이에요`);
+  }
+  let slip=null;
+  if(d&&d.bp&&d.pick===e.tk){
+    const bs=(e.buy/d.bp-1)*100;R.push(`매수가 $${e.buy} · 기준 $${d.bp} 대비 <b>${bs>0?'+':''}${bs.toFixed(2)}%</b>${bs>0.5?' (비싸게 샀어요)':''}`);
+    if(e.sell&&d.sp){const ss=(e.sell/d.sp-1)*100;slip=bs-ss;R.push(`매도가 $${e.sell} · 기준 $${d.sp} 대비 <b>${ss>0?'+':''}${ss.toFixed(2)}%</b>${ss<-0.5?' (싸게 팔았어요)':''}`);
+      const diff=-slip/100*e.buy*e.qty*fx()/1e4;if(Math.abs(diff)>=1)R.push(`체결가 차이로 ${won(diff)} ${diff>0?'더 벌었어요':'덜 벌었어요'}`)}
+  }
+  if(!e.sell)R.push('아직 매도가를 넣지 않았어요');
+  if(e.memo)R.push('메모: '+esc(e.memo));
+  return {d,pnl,R,tag,tagT,slip};
+}
+function journal(){
+  const a=jLoad().sort((x,y)=>y.date.localeCompare(x.date));
+  const c=a.map(jCalc),closed=c.filter(x=>x.pnl!=null);
+  if(!a.length){$('jSum').innerHTML='<p class="small" style="margin:0">실제로 매매한 내용을 기록하면, 추천을 따랐는지와 손익, 원인을 정리해 드려요.</p>';$('jList').innerHTML='';return}
+  const sum=closed.reduce((s,x)=>s+x.pnl,0),win=closed.filter(x=>x.pnl>0).length;
+  const fol=closed.filter(x=>x.tag==='ok'||x.tag==='no'),fs=fol.reduce((s,x)=>s+x.pnl,0),ns=sum-fs;
+  const sl=c.filter(x=>x.slip!=null),avgS=sl.length?sl.reduce((s,x)=>s+x.slip,0)/sl.length:null;
+  $('jSum').innerHTML=`<div class="score" style="margin-bottom:10px"><div class="sc"><div class="t">내 실제 손익</div><div class="big num ${sum>0?'up':'dn'}">${won(sum)}</div><div class="s">${closed.length}번 중 ${win}번 이익</div></div>
+   <div class="sc"><div class="t">추천대로 한 매매</div><div class="big num ${fs>0?'up':'dn'}">${won(fs)}</div><div class="s">${fol.length}번 · 다르게 한 매매 ${won(ns)}</div></div></div>
+   ${avgS!=null?`<p class="small" style="margin:0 0 6px">내 평균 체결 비용 ${avgS.toFixed(2)}% (백테스트 가정 ${(DATA.cost*100).toFixed(2)}%)${avgS>DATA.cost*100?' · 지정가를 더 촘촘히 내면 좋아요':''}</p>`:''}`;
+  $('jList').innerHTML=a.map((e,i)=>{const x=c[i];return `<li data-j="${esc(e.id)}"><span>${esc(e.date.slice(5).replace('-','/'))} <b class="${e.tk==='SOXL'?'up':'dn'}">${esc(e.tk)}</b><span class="tag ${x.tag}">${x.tagT}</span></span><span class="num ${x.pnl>0?'up':x.pnl<0?'dn':''}">${x.pnl==null?'보유 중':won(x.pnl)}</span></li>`}).join('');
+}
+function jForm(e){
+  const td=last().date,v=e||{date:td,tk:last().pick==='SOXS'?'SOXS':'SOXL',buy:'',sell:'',qty:'',memo:''};
+  $('sbody').innerHTML=`<h2 class="say" style="font-size:22px">${e?'기록 고치기':'매매 기록하기'}</h2>
+   <div class="form"><label>날짜<span><input id="jd" type="date" value="${esc(v.date)}" style="width:160px"></span></label>
+   <label>종목<span><select id="jt"><option ${v.tk==='SOXL'?'selected':''}>SOXL</option><option ${v.tk==='SOXS'?'selected':''}>SOXS</option></select></span></label>
+   <label>매수가<span>$ <input id="jb" inputmode="decimal" value="${esc(v.buy)}"></span></label>
+   <label>매도가<span>$ <input id="js" inputmode="decimal" value="${esc(v.sell||'')}" placeholder="보유 중"></span></label>
+   <label>수량<span><input id="jq" inputmode="decimal" value="${esc(v.qty)}"> 주</span></label>
+   <label>메모<span><input id="jm" value="${esc(v.memo||'')}" style="width:160px;text-align:left" placeholder="선택"></span></label></div>
+   <button class="btn" id="jFill">이 날짜 추천대로 채우기</button>
+   <button class="btn pri" id="jOk">저장</button>${e?'<button class="btn" id="jDel" style="color:var(--red)">이 기록 지우기</button>':''}`;
+  $('jFill').onclick=()=>{const d=M().days.find(x=>x.date===$('jd').value);
+    if(!d||d.pick==='관망'){toast(d?'그날 추천은 관망이었어요':'그날 추천 기록이 없어요');return}
+    $('jt').value=d.pick;if(d.bp)$('jb').value=d.bp;if(d.sp)$('js').value=d.sp;
+    if(!$('jq').value&&d.bp){const cap=parseFloat($('iCap').value)||0,amt=cap?cap*(parseFloat($('iPct').value)||20)/100:DATA.stake/1e4;$('jq').value=Math.floor(amt*1e4/(d.bp*fx()))}};
+  $('jOk').onclick=()=>{const n={id:e?e.id:String(Date.now()),mode,date:$('jd').value,tk:$('jt').value,buy:parseFloat($('jb').value),sell:parseFloat($('js').value)||null,qty:parseFloat($('jq').value),memo:$('jm').value.trim().slice(0,200)};
+    if(!n.date||!(n.buy>0)||!(n.qty>0)){toast('날짜, 매수가, 수량을 넣어 주세요');return}
+    const a=jLoad().filter(x=>x.id!==n.id);a.push(n);jSave(a);hide();journal();toast('저장했어요')};
+  if(e)$('jDel').onclick=()=>{jSave(jLoad().filter(x=>x.id!==e.id));hide();journal();toast('지웠어요')};
+  openSheet();
+}
+function jShow(id){
+  const e=jLoad().find(x=>x.id===id);if(!e)return;const x=jCalc(e);
+  $('sbody').innerHTML=`<div class="date">${kd(e.date)} · ${e.mode==='reg'?'정규장':'20:30'} 방식</div>
+   <h2 class="say" style="font-size:24px"><b class="${e.tk==='SOXL'?'L':'S'}">${esc(e.tk)}</b> ${x.pnl==null?'보유 중':`<span class="${x.pnl>0?'up':'dn'}">${won(x.pnl)}</span>`}</h2>
+   <p class="badge" style="margin:0 0 8px">${x.tagT}</p><h3 class="h" style="font-size:17px;margin:12px 0 4px">원인 분석</h3>
+   <ul class="rows why2">${x.R.map(r=>`<li>${r}</li>`).join('')}</ul><button class="btn" id="jEdit">기록 고치기</button>`;
+  $('jEdit').onclick=()=>jForm(e);openSheet();
+}
 function trust(){
   const s=M().stats,h=s.hold||{},d=s.dev||{};
   const g=(h.hit||0)>=57&&(d.hit||0)>=54?['var(--green)','믿을 만한 편이에요','두 기간 모두 절반 넘게 맞혔어요']:(h.hit||0)>=53&&(h.pnl||0)>0?['#ffb331','참고할 만해요','동전 던지기보다 조금 나은 수준이에요']:['var(--red)','조심해서 보세요','최근 1년 성적이 약했어요'];
@@ -252,7 +356,7 @@ function trust(){
   $('trust').innerHTML=`<h2 class="h">이 신호, 믿어도 될까요?</h2>
    <div class="light"><span class="dot" style="background:${g[0]}"></span><div><b>${g[1]}</b><p>${g[2]}</p></div></div>
    <div class="score">${sc('최근 1년',h,'실전처럼 검증')}${sc('지난 12년',d,'2014~2025년')}</div>
-   <p class="small" style="margin:12px 0 0">최근 1년 가장 크게 잃었던 구간 ${won(h.mdd)}</p>`;
+   <p class="small" style="margin:12px 0 0">최근 1년 가장 크게 잃었던 구간 ${won(h.mdd)}</p>${liveBox()}`;
 }
 function months(){return [...new Set(M().days.map(x=>x.date.slice(0,7)))]}
 function cal(){
@@ -282,8 +386,9 @@ function sheet(k){
    <li><span>SOXL 그날</span><span class="num">${pc(x.lret)}</span></li><li><span>SOXS 그날</span><span class="num">${pc(x.sret)}</span></li>
    <li><span>SOXL 오를 확률</span><span class="num">${(x.prob*100).toFixed(0)}%</span></li></ul>
    ${r?`<h3 class="h" style="font-size:17px;margin:14px 0 0">판단 이유</h3><ul class="rows">${r}</ul>`:''}`;
-  $('dim').classList.add('on');$('sheet').classList.add('on');$('sheet').scrollTop=0;document.body.style.overflow='hidden';try{$('sheet').focus({preventScroll:true})}catch(e){}
+  openSheet();
 }
+function openSheet(){$('dim').classList.add('on');$('sheet').classList.add('on');$('sheet').scrollTop=0;document.body.style.overflow='hidden';try{$('sheet').focus({preventScroll:true})}catch(e){}}
 const hide=()=>{$('dim').classList.remove('on');$('sheet').classList.remove('on');document.body.style.overflow=''};
 function eq(){
   const s=$('eq'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
@@ -319,7 +424,7 @@ function render(){
   $('upd').textContent=`${DATA.generated.slice(5).replace('-','/')} 계산 · 다음 ${nextRun()}`;
   $('mPre').setAttribute('aria-pressed',mode==='pre');$('mReg').setAttribute('aria-pressed',mode==='reg');
   $('foot').textContent=`${DATA.generated} 업데이트 · 참고용 신호이며 투자 권유가 아니에요`;
-  today();order();advise();trust();cal();eq();yr();
+  today();order();advise();trust();journal();cal();eq();yr();
 }
 const setMode=m=>{mode=m;ym=null;try{localStorage.setItem('sx-mode',m)}catch(e){}render()};
 $('mPre').addEventListener('click',()=>setMode('pre'));$('mReg').addEventListener('click',()=>setMode('reg'));
@@ -328,6 +433,10 @@ $('next').addEventListener('click',()=>{const ms=months();ym=ms[Math.min(ms.leng
 $('cal').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)sheet(b.dataset.k)});
 loadForm();F.forEach(k=>$(k).addEventListener('input',()=>{saveForm();order();advise()}));
 $('ref').addEventListener('click',refresh);
+$('jAdd').addEventListener('click',()=>jForm());
+$('jList').addEventListener('click',e=>{const li=e.target.closest('[data-j]');if(li)jShow(li.dataset.j)});
+$('jExp').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(JSON.stringify(jLoad()));toast('일지를 복사했어요. 메모장 등에 붙여넣어 보관하세요')}catch(e){$('jImp').value=JSON.stringify(jLoad());$('jImp').select();toast('아래 칸의 글을 길게 눌러 복사하세요')}});
+$('jImpB').addEventListener('click',()=>{try{const a=JSON.parse($('jImp').value);if(!Array.isArray(a))throw 0;const ok=a.filter(x=>x&&x.id&&x.date&&x.tk&&x.buy&&x.qty);const m=Object.fromEntries(jLoad().map(x=>[x.id,x]));ok.map(jClean).forEach(x=>m[x.id]=x);jSave(Object.values(m));journal();toast(`${ok.length}건 불러왔어요`);$('jImp').value=''}catch(e){toast('형식이 맞지 않아요')}});
 $('dim').addEventListener('click',hide);$('close').addEventListener('click',hide);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hide()});
 const ro=new ResizeObserver(eq);ro.observe($('eq'));
