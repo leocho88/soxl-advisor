@@ -141,7 +141,8 @@ def main():
 
     from prem import pre_returns
     L = pre_returns("SOXL"); S = pre_returns("SOXS")
-    P = pd.DataFrame({"L_pre": L.ret, "S_pre": S.ret}).dropna()
+    P = pd.DataFrame({"L_pre": L.ret, "S_pre": S.ret, "L_b": L.buy, "L_s": L.sell, "S_b": S.buy, "S_s": S.sell}).dropna()
+    DL, DS = E.load_daily("SOXL"), E.load_daily("SOXS")
 
     # 주문 가이드용 최신 시세(계산 시점)와 환율
     quote = {}
@@ -167,9 +168,19 @@ def main():
                 continue
             s = int(sig[i])
             pick = "SOXL" if s > 0 else "SOXS" if s < 0 else "관망"
+            bp = spx = None
             if mode == "pre" and d in P.index:
                 rl, rs, src = P.at[d, "L_pre"], P.at[d, "S_pre"], "실제"
+                if s:
+                    k = "L" if s > 0 else "S"
+                    bp, spx = P.at[d, k + "_b"], P.at[d, k + "_s"]
+            elif mode == "pre" and len(P) and d > P.index[0]:
+                rl, rs, src = np.nan, np.nan, "대기"   # 08:00 매도 전
             else:
+                if s:
+                    dd = DL if s > 0 else DS
+                    if d in dd.index:
+                        bp, spx = dd.at[d, "Open"], dd.at[d, "Close"]
                 rl, rs, src = F.at[d, "L_oc"], F.at[d, "S_oc"], "근사" if mode == "pre" else "실제"
             pnl = hit = None
             if not pd.isna(rl):
@@ -179,6 +190,8 @@ def main():
             days.append({"date": d.strftime("%Y-%m-%d"), "pick": pick, "prob": round(float(prob[d]), 3),
                          "pnl": pnl, "hit": hit, "src": src,
                          "strong": bool(abs(prob[d] - 0.5) >= STRONG),
+                         "bp": None if bp is None or pd.isna(bp) else round(float(bp), 2),
+                         "sp": None if spx is None or pd.isna(spx) else round(float(spx), 2),
                          "lret": None if pd.isna(rl) else round(float(rl) * 100, 2),
                          "sret": None if pd.isna(rs) else round(float(rs) * 100, 2),
                          "reasons": reasons.get(d)})

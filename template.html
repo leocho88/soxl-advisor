@@ -39,7 +39,7 @@ button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .h{font-size:20px;font-weight:700;margin:0 0 14px}
 .rows{margin:0;padding:0;list-style:none}
 .rows li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:11px 0;font-size:16px}
-.rows li span:first-child{color:var(--g7)}.rows li span:last-child{font-weight:600;text-align:right;white-space:nowrap}
+.rows li span:first-child{color:var(--g7);white-space:nowrap}.rows li span:last-child{font-weight:600;text-align:right;white-space:nowrap}
 .light{display:flex;gap:12px;align-items:center;background:var(--g1);border-radius:16px;padding:14px 16px;margin-bottom:16px}
 .dot{width:14px;height:14px;border-radius:50%;flex:none}
 .light b{font-size:17px}.light p{margin:2px 0 0;font-size:14px;color:var(--g7)}
@@ -76,6 +76,8 @@ summary::after{content:"⌄";font-size:18px}details[open] summary::after{content
 table{width:100%;border-collapse:collapse;font-size:14px}
 th,td{padding:8px 4px;text-align:right;border-bottom:1px solid var(--g2);white-space:nowrap}
 th{color:var(--g5);font-weight:500}th:first-child,td:first-child{text-align:left}
+.px{display:flex;justify-content:space-between;gap:12px;background:var(--g1);border-radius:16px;padding:16px}
+.px .t{font-size:14px;color:var(--g7)}.px .pv{font-size:30px;font-weight:700;line-height:1.2}.px small{font-size:15px;font-weight:600;color:var(--g7)}
 .form label{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:52px;border-bottom:1px solid var(--g1);color:var(--g7)}
 .form span{display:flex;align-items:center;gap:6px;color:var(--g9);font-weight:600}
 .form input,.form select{font:inherit;font-size:17px;font-weight:600;color:var(--g9);background:var(--g1);border:0;border-radius:10px;padding:8px 10px;width:110px;text-align:right}
@@ -167,24 +169,33 @@ function today(){
   const why=t.pick==='관망'?`오를 확률 ${p.toFixed(0)}%로 방향이 애매해요`:`SOXL이 ${t.pick==='SOXL'?'오를':'내릴'} 확률 ${(t.pick==='SOXL'?p:100-p).toFixed(0)}%`;
   const r=(t.reasons||[]).slice(0,3).map(r=>`<li><span>${esc(r.name)} ${esc(r.value)}</span><span class="${r.dir==='SOXL'?'up':'dn'}">${esc(r.dir)} 쪽</span></li>`).join('');
   $('today').innerHTML=`<div class="date">${kd(t.date)} ${mode==='pre'?'밤 8시 30분':'밤 정규장'}</div>
-   <h1 class="say">${say}</h1><p class="why1">${why}</p>
+   <h1 class="say">${say}</h1><p class="why1">${why}</p>${mode==='pre'&&+DATA.generated.slice(11,13)<16?'<p class="badge" style="margin-top:10px">아시아 장 마감 전 잠정 신호예요. 저녁 8시에 다시 계산돼요</p>':''}
    <div class="gauge"><i style="left:${Math.min(97,Math.max(3,p))}%"></i></div>
    <div class="glab"><span>SOXS</span><span class="badge ${k}">${lvl}</span><span>SOXL</span></div>
    ${r?`<details><summary>왜 이렇게 판단했나요?</summary><ul class="rows">${r}</ul></details>`:''}`;
 }
 function order(){
-  const t=last(),q=DATA.quote||{},x=q[t.pick];
-  if(t.pick==='관망'||!x||!q.krw){$('order').style.display='none';return}
-  $('order').style.display='';
+  const t=last(),q=DATA.quote||{},pre=mode==='pre',ds=M().days,prev=ds[ds.length-2];
   const cap=parseFloat($('iCap').value)||0,amt=cap?cap*(Math.min(100,parseFloat($('iPct').value)||20))/100*1e4:DATA.stake;
-  const qty=Math.floor(amt/(x.price*q.krw));
-  const pre=mode==='pre';
-  $('order').innerHTML=`<h2 class="h">이렇게 주문하세요</h2><ul class="rows">
-   <li><span>매수</span><span>${pre?'오늘 20:30':'오늘 정규장 시작 직후'}</span></li>
-   <li><span>지정가</span><span class="num">현재가 +0.5% 이내</span></li>
-   <li><span>수량</span><span class="num">약 ${qty}주 · ${Math.round(amt/1e4)}만원</span></li>
-   <li><span>매도</span><span>${pre?'내일 08:00':'정규장 마감 직전'}</span></li></ul>
-   <p class="small" style="margin:6px 0 0">참고 가격 $${x.price.toFixed(2)} (${esc(x.time)}) → 지정가 최대 $${(x.price*1.005).toFixed(2)}</p>`;
+  let h='';
+  // 1) 아직 안 판 어제 포지션 (20:30 방식)
+  if(pre&&prev&&prev.pick!=='관망'&&prev.pnl==null&&q[prev.pick]){
+    const x=q[prev.pick];
+    h+=`<h2 class="h">보유 중인 ${prev.pick}, 아침 08:00에 파세요</h2><div class="px"><div><div class="t">${prev.pick} 매도 지정가</div><div class="pv num">$${(x.price*0.995).toFixed(2)} <small>이상</small></div></div></div>
+     <p class="small" style="margin:8px 0 16px">${esc(x.time)} 가격 $${x.price.toFixed(2)} −0.5%. 08:00에 현재가가 바뀌었으면 그 가격 −0.5%로 내세요.</p>`;
+  }
+  // 2) 오늘 밤 매수
+  const x=q[t.pick];
+  if(t.pick!=='관망'&&x&&q.krw){
+    const lim=x.price*1.005,qty=Math.floor(amt/(lim*q.krw));
+    h+=`<h2 class="h">${pre?'오늘 20:30에 사세요':'정규장 시작 직후 사세요'}</h2>
+     <div class="px"><div><div class="t">${t.pick} 매수 지정가</div><div class="pv num ${K(t.pick)==='L'?'up':'dn'}">$${lim.toFixed(2)} <small>이하</small></div></div><div style="text-align:right"><div class="t">수량</div><div class="pv num">${qty}주</div></div></div>
+     <ul class="rows"><li><span>기준</span><span class="num">현재가 $${x.price.toFixed(2)} +0.5%</span></li>
+     <li><span>매도</span><span>${pre?'내일 08:00 · 현재가 −0.5%':'마감 직전 · 현재가 −0.5%'}</span></li>
+     <li><span>금액</span><span class="num">${Math.round(amt/1e4)}만원</span></li></ul>
+     <p class="small" style="margin:6px 0 0">${esc(x.time)} 가격 기준이에요. 주문할 때 현재가가 다르면 그 가격 +0.5%까지만 사세요.${pre?' 매도 지정가는 매일 07:50에 이 화면에서 다시 계산돼요.':''}</p>`;
+  }
+  $('order').style.display=h?'':'none';$('order').innerHTML=h;
 }
 const F=['iCap','iPct','iTk','iQty','iAvg'];
 function loadForm(){try{const v=JSON.parse(localStorage.getItem('sx-pos')||'{}');F.forEach(k=>{if(v[k]!=null)$(k).value=v[k]})}catch(e){}}
@@ -255,7 +266,7 @@ function sheet(k){
   const r=(x.reasons||[]).map(r=>`<li><span>${esc(r.name)} ${esc(r.value)}</span><span class="${r.dir==='SOXL'?'up':'dn'}">${esc(r.dir)} 쪽</span></li>`).join('');
   const res=x.pnl==null?'결과 대기 중':x.pick==='관망'?'쉬어간 날':x.hit?'맞혔어요':'빗나갔어요';
   $('sbody').innerHTML=`<div class="date">${kd(x.date)}</div><h2 class="say" style="font-size:24px">${x.pick==='관망'?'쉬어간 날':`<b class="${K(x.pick)}">${x.pick}</b> 추천`} · ${res}</h2>
-   <ul class="rows"><li><span>손익</span><span class="num ${x.pnl>0?'up':x.pnl<0?'dn':''}">${x.pnl==null?'-':won(x.pnl)}</span></li>
+   <ul class="rows">${x.bp?`<li><span>매수가 ${mode==='pre'?'20:30':'시가'}</span><span class="num">$${x.bp.toFixed(2)}</span></li><li><span>매도가 ${mode==='pre'?'다음날 08:00':'종가'}</span><span class="num">${x.sp?'$'+x.sp.toFixed(2):'대기'}</span></li>`:''}<li><span>손익</span><span class="num ${x.pnl>0?'up':x.pnl<0?'dn':''}">${x.pnl==null?'-':won(x.pnl)}</span></li>
    <li><span>SOXL 그날</span><span class="num">${pc(x.lret)}</span></li><li><span>SOXS 그날</span><span class="num">${pc(x.sret)}</span></li>
    <li><span>SOXL 오를 확률</span><span class="num">${(x.prob*100).toFixed(0)}%</span></li></ul>
    ${r?`<h3 class="h" style="font-size:17px;margin:14px 0 0">판단 이유</h3><ul class="rows">${r}</ul>`:''}`;

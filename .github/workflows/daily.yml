@@ -3,6 +3,7 @@ on:
   schedule:
     - cron: "5 11 * * 1-5"    # 20:05 KST: 20:30 매수 전 추천
     - cron: "45 14 * * 1-5"   # 23:45 KST: 정규장 시초가 갭 반영
+    - cron: "50 22 * * 0-4"   # 07:50 KST: 08:00 매도 지정가 갱신
   workflow_dispatch:
 permissions:
   contents: read
