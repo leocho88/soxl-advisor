@@ -2,257 +2,241 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>SOXL/SOXS 추천 달력</title>
-<meta name="claude:search" content="SOXL과 SOXS 중 오늘 밤 무엇을 살지 규칙 기반 모델이 추천하는 페이지. 20:30 매수·다음날 08:00 매도 방식과 정규장 시가·종가 방식을 바꿔 볼 수 있고, 날짜별 추천과 손익을 달력으로, 백테스트 적중률과 누적 손익을 차트로 보여준다. 레버리지 ETF 매매 신호 달력, 백테스트 리포트.">
+<meta name="claude:search" content="오늘 밤 SOXL과 SOXS 중 무엇을 살지, 또는 쉬어갈지 알려주는 모바일 금융 앱 스타일 페이지. 주문 가격과 수량, 최근 1년과 지난 12년 성적을 쉬운 말로 보여주고, 날짜별 추천과 손익을 달력으로 확인한다. 레버리지 ETF 매매 신호, 백테스트 결과.">
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#e0162b">
+<meta name="theme-color" content="#ffffff">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
 <style>
-/* VOICE: 증권사 앱의 매매 신호 카드처럼 짧고 단정하게, 숫자는 정직하게.
-   IDEA: 매일 한 장씩 넘기는 매매 일지 달력 + 오늘 밤 신호 카드.
-   PICTURE: 오늘의 추천 카드(큰 티커와 확률 눈금), 그 아래 월 달력.
-   COLOUR and TYPE: 흰 바탕, SOXL 빨강, SOXS 파랑, 관망 회색. Barlow Condensed 숫자 + Noto Sans KR.
-   LAYOUT: 상단 모드 전환, 신호 카드와 성적 요약, 달력과 상세, 누적 손익 차트, 연도별 표. */
-:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#0e1116);--card:light-dark(#fff,#171b22);--ink:light-dark(#0f1b2d,#e8ecf2);--mute:light-dark(#5d6878,#98a2b3);--line:light-dark(#dfe3e8,#2a303a);--L:#e0162b;--S:#1655d9;--N:light-dark(#8b94a3,#6b7483)}
+/* VOICE: 금융 앱처럼 짧고 친절하게. 한 화면에 한 가지 결정.
+   IDEA: 매일 밤 받는 한 장의 행동 카드 + 성적표.
+   PICTURE: 오늘의 결정을 크게, 그 아래 주문 리스트와 신뢰도 신호등.
+   COLOUR and TYPE: 흰 카드와 회색 바탕, 상승 빨강 #f04452, 하락 파랑 #3182f6, 회색 텍스트 단계. Pretendard.
+   LAYOUT: 560px 한 줄 컬럼, 카드 사이 회색 띠, 날짜 상세는 아래 시트. */
+:root{color-scheme:light dark;--bg:light-dark(#f2f4f6,#101013);--card:light-dark(#fff,#1c1c21);--g9:light-dark(#191f28,#f2f4f6);--g7:light-dark(#4e5968,#b0b8c1);--g5:light-dark(#8b95a1,#7e8792);--g2:light-dark(#e5e8eb,#2c2c34);--g1:light-dark(#f2f4f6,#26262d);--red:#f04452;--blue:#3182f6;--redbg:light-dark(#ffeeee,#3a1d21);--bluebg:light-dark(#e8f3ff,#172a45);--green:#03b26c}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
-.wrap{max-width:1120px;margin:0 auto;padding:clamp(16px,3vw,36px) max(4vw,14px) 48px}
-.num,.tk{font-family:"Barlow Condensed","Noto Sans KR",sans-serif;font-variant-numeric:tabular-nums}
-h1{font-size:clamp(26px,4vw,38px);line-height:1.1;margin:0 0 6px;font-weight:900;text-wrap:balance}
-h2{font-size:20px;margin:0 0 14px;font-weight:700}
-.sub{color:var(--mute);margin:0 0 18px;font-size:15px}
-.seg{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;gap:4px;flex-wrap:wrap}
-.seg button{font:inherit;font-size:15px;border:0;background:none;color:var(--mute);padding:10px 16px;border-radius:10px;min-height:44px;cursor:pointer}
-.seg button[aria-pressed=true]{background:var(--ink);color:var(--card);font-weight:700}
-button:focus-visible{outline:3px solid var(--S);outline-offset:2px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:clamp(18px,3vw,28px)}
-.top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;margin:18px 0}
-.hero{color:#fff;border:0}
-.hero.L{background:var(--L)}.hero.S{background:var(--S)}.hero.N{background:#4a5260}
-.hero .when{font-weight:700;font-size:17px;opacity:.95}
-.hero .lead{font-size:22px;font-weight:700;margin-top:8px}
-.hero .big{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
-.hero .tk{font-size:clamp(84px,14vw,150px);font-weight:700;line-height:.95;letter-spacing:.01em}
-.hero .tail{font-size:24px;font-weight:700}
-.meter{margin-top:18px}
-.bar{position:relative;height:14px;border-radius:7px;background:linear-gradient(90deg,#9ec0ff,#ffffff55 45%,#ffffff55 55%,#ffb3bb)}
-.zone{position:absolute;top:-4px;bottom:-4px;left:45%;width:10%;border:2px dashed #ffffffaa;border-radius:6px}
-.pin{position:absolute;top:-7px;width:6px;height:28px;margin-left:-3px;background:#fff;border-radius:3px;box-shadow:0 1px 4px #0006}
-.mlab{display:flex;justify-content:space-between;gap:8px;font-size:13px;opacity:.9;margin-top:6px}
-.why{margin-top:16px;background:#ffffff1f;border-radius:14px;padding:12px 14px;font-size:14px}
-.why li{margin:2px 0}.why ul{margin:6px 0 0;padding-left:18px}
-.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-content:start}
-.st{background:var(--bg);border-radius:16px;padding:14px}
-.st .v{font-size:34px;font-weight:700;line-height:1.1}
-.st .k{font-size:13px;color:var(--mute)}
-.pos{color:var(--L)}.neg{color:var(--S)}
-.note{font-size:13px;color:var(--mute);margin:10px 0 0}
-.calhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap}
-.nav{display:flex;align-items:center;gap:8px}
-.nav button{width:48px;height:48px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:22px;cursor:pointer}
-.nav button:disabled{opacity:.35;cursor:default}
-.nav .m{font-size:22px;font-weight:700;min-width:132px;text-align:center}
-.cal{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
-.dow{text-align:center;color:var(--mute);font-weight:500;font-size:14px}
-.day{border:1px solid var(--line);border-radius:14px;min-height:96px;padding:8px;text-align:left;background:var(--card);color:var(--ink);font:inherit;cursor:pointer;display:flex;flex-direction:column;gap:4px}
-.day.empty{border-style:dashed;cursor:default;background:none}
-.day.sel{outline:2.5px solid var(--ink);outline-offset:-1px}
-.day .d{font-size:15px;color:var(--mute)}
-.chip{display:inline-block;align-self:flex-start;color:#fff;border-radius:8px;padding:1px 8px;font-size:18px;font-weight:600;letter-spacing:.02em}
-.chip.L{background:var(--L)}.chip.S{background:var(--S)}.chip.N{background:none;color:var(--N);border:1px solid var(--line);font-family:"Noto Sans KR";font-size:13px;padding:2px 8px}
-.day .p{font-size:20px;font-weight:700}
-.day .w{font-size:13px;color:var(--mute)}
-.calwrap{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px}
-.detail h3{margin:0 0 4px;font-size:19px}
-.detail table{width:100%;border-collapse:collapse;font-size:15px;margin-top:10px}
-.detail td{padding:6px 0;border-bottom:1px solid var(--line)}.detail td:last-child{text-align:right;white-space:nowrap;padding-left:8px}
-.tagL{color:var(--L);font-weight:700}.tagS{color:var(--S);font-weight:700}.tagN{color:var(--N);font-weight:700}
-.fig{position:relative;min-height:260px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
-.sec{margin-top:18px}
-.scroll{overflow-x:auto}
-table.yr{width:100%;border-collapse:collapse;font-size:15px}
-table.yr th,table.yr td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
-table.yr th:first-child,table.yr td:first-child{text-align:left}
-table.yr th{color:var(--mute);font-weight:500;font-size:13px}
-.hold td{background:light-dark(#fff8e1,#2b2613)}
-.legal{font-size:14px;color:var(--mute);line-height:1.7}
-@media(max-width:860px){.top,.calwrap{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:520px){.day{min-height:78px;padding:6px}.chip{font-size:15px;padding:0 5px}.day .p{font-size:16px}.st .v{font-size:28px}.cal{gap:5px}}
-@media(prefers-reduced-motion:no-preference){.pin{transition:left .5s ease}}
+body{margin:0;background:var(--bg);color:var(--g9);font:16px/1.5 "Pretendard Variable",Pretendard,-apple-system,system-ui,sans-serif;letter-spacing:-.01em;-webkit-font-smoothing:antialiased;overflow-x:clip}
+.app{max-width:560px;margin:0 auto;padding:12px 0 calc(40px + env(safe-area-inset-bottom))}
+.card{background:var(--card);border-radius:24px;margin:0 12px 12px;padding:24px 22px}
+.num{font-variant-numeric:tabular-nums}
+.tabs{display:flex;gap:4px;background:var(--g1);border-radius:14px;padding:4px;margin:4px 12px 12px}
+.tabs button{flex:1;font:inherit;font-size:15px;font-weight:600;border:0;background:none;color:var(--g5);min-height:44px;border-radius:10px;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--card);color:var(--g9);box-shadow:0 1px 3px #0000001a}
+button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.date{font-size:15px;color:var(--g5);font-weight:500}
+.say{font-size:28px;font-weight:700;line-height:1.3;margin:6px 0 4px;text-wrap:balance}
+.say b.L{color:var(--red)}.say b.S{color:var(--blue)}
+.why1{color:var(--g7);font-size:16px;margin:0}
+.gauge{margin:22px 0 6px;position:relative;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--blue),var(--g2) 45%,var(--g2) 55%,var(--red))}
+.gauge i{position:absolute;top:-6px;width:20px;height:20px;margin-left:-10px;border-radius:50%;background:var(--card);border:4px solid var(--g9)}
+.glab{display:flex;justify-content:space-between;font-size:13px;color:var(--g5)}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600;border-radius:8px;padding:3px 8px;background:var(--g1);color:var(--g7)}
+.badge.L{background:var(--redbg);color:var(--red)}.badge.S{background:var(--bluebg);color:var(--blue)}
+.h{font-size:20px;font-weight:700;margin:0 0 14px}
+.rows{margin:0;padding:0;list-style:none}
+.rows li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:11px 0;font-size:16px}
+.rows li span:first-child{color:var(--g7)}.rows li span:last-child{font-weight:600;text-align:right;white-space:nowrap}
+.light{display:flex;gap:12px;align-items:center;background:var(--g1);border-radius:16px;padding:14px 16px;margin-bottom:16px}
+.dot{width:14px;height:14px;border-radius:50%;flex:none}
+.light b{font-size:17px}.light p{margin:2px 0 0;font-size:14px;color:var(--g7)}
+.score{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sc{border:1px solid var(--g2);border-radius:18px;padding:16px}
+.sc .t{font-size:14px;color:var(--g5);font-weight:500}
+.sc .big{font-size:26px;font-weight:700;margin:4px 0 2px}
+.sc .s{font-size:14px;color:var(--g7)}
+.bars{display:flex;gap:3px;margin:8px 0 4px}.bars i{flex:1;height:8px;border-radius:2px;background:var(--g2)}.bars i.on{background:var(--g9)}
+.up{color:var(--red)}.dn{color:var(--blue)}
+.calh{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.calh .h{margin:0}
+.nav{display:flex;align-items:center;gap:2px}
+.nav button{width:44px;height:44px;border:0;background:none;color:var(--g9);font-size:22px;border-radius:12px;cursor:pointer}
+.nav button:disabled{color:var(--g2);cursor:default}
+.nav span{font-weight:600;min-width:84px;text-align:center}
+.cal{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.dw{text-align:center;font-size:13px;color:var(--g5);padding-bottom:4px}
+.dy{border:0;background:var(--g1);border-radius:14px;min-height:72px;padding:8px 4px;font:inherit;color:var(--g9);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px}
+.dy.e{background:none;cursor:default;color:var(--g5)}
+.dy .n{font-size:13px;color:var(--g5)}
+.dy .p{font-size:14px;font-weight:700}
+.dy .k{font-size:11px;letter-spacing:0;font-weight:700;border-radius:6px;padding:1px 5px}
+.dy .k.L{background:var(--redbg);color:var(--red)}.dy .k.S{background:var(--bluebg);color:var(--blue)}.dy .k.N{color:var(--g5)}
+.dy.today{box-shadow:inset 0 0 0 2px var(--g9)}
+.msum{font-size:14px;color:var(--g7);margin-top:12px}
+.fig{position:relative;height:200px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.leg{display:flex;gap:14px;font-size:14px;margin-bottom:8px;flex-wrap:wrap}
+details{border-top:1px solid var(--g2);padding-top:6px;margin-top:6px}
+summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:44px;font-weight:600;color:var(--g7)}
+summary::after{content:"⌄";font-size:18px}details[open] summary::after{content:"⌃"}
+.small{font-size:14px;color:var(--g7);line-height:1.6}
+.small p{margin:0 0 8px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 4px;text-align:right;border-bottom:1px solid var(--g2);white-space:nowrap}
+th{color:var(--g5);font-weight:500}th:first-child,td:first-child{text-align:left}
+.foot{text-align:center;font-size:13px;color:var(--g5);padding:8px 24px}
+.dim{position:fixed;inset:0;background:#0007;opacity:0;pointer-events:none;transition:opacity .2s}
+.dim.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-width:560px;margin:0 auto;background:var(--card);border-radius:24px 24px 0 0;padding:12px 22px calc(24px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .25s ease;max-height:85vh;overflow:auto}
+.sheet.on{transform:none}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--g2);margin:0 auto 14px}
+.btn{display:block;width:100%;font:inherit;font-size:17px;font-weight:600;border:0;border-radius:16px;min-height:54px;background:var(--g1);color:var(--g9);margin-top:16px;cursor:pointer}
+@media(prefers-reduced-motion:reduce){.dim,.sheet{transition:none}}
+@media(max-width:380px){.say{font-size:24px}.sc .big{font-size:22px}.dy{min-height:64px}}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <h1>오늘 밤 SOXL과 SOXS 중 무엇을 살까</h1>
-  <p class="sub" id="gen">규칙 기반 모델의 신호예요. 투자 권유가 아니에요.</p>
-  <div class="seg" role="group" aria-label="매매 방식">
-    <button id="mPre" aria-pressed="true">20:30 매수 → 다음날 08:00 매도</button>
-    <button id="mReg" aria-pressed="false">정규장 시가 매수 → 종가 매도</button>
+<main class="app">
+  <div class="tabs" role="group" aria-label="매매 방식">
+    <button id="mPre" aria-pressed="true">20:30 → 다음날 08:00</button>
+    <button id="mReg" aria-pressed="false">정규장 시가 → 종가</button>
   </div>
 
-  <div class="top">
-    <section class="card hero" id="hero" aria-live="polite"></section>
-    <section class="card">
-      <h2>이 로직의 성적</h2>
-      <div class="stats" id="stats"></div>
-      <p class="note" id="statnote"></p>
-    </section>
-  </div>
+  <section class="card" id="today" aria-live="polite"></section>
+  <section class="card" id="order"></section>
+  <section class="card" id="trust"></section>
 
-  <div class="calwrap">
-    <section class="card">
-      <div class="calhead">
-        <h2 style="margin:0">날짜별 추천</h2>
-        <div class="nav"><button id="prev" aria-label="이전 달">‹</button><span class="m num" id="mon"></span><button id="next" aria-label="다음 달">›</button></div>
-      </div>
-      <div class="cal" id="cal"></div>
-      <p class="note">★는 강한 신호예요. 날짜를 누르면 그날의 추천 이유가 나와요. 숫자는 200만원 기준 손익(만원)이고, 비용을 뺀 값이에요.</p>
-    </section>
-    <section class="card detail" id="detail"></section>
-  </div>
-
-  <section class="card sec">
-    <h2>누적 손익 (최근 2년, 만원)</h2>
-    <p id="eqleg" style="margin:0 0 8px;font-size:15px"></p>
-    <div class="fig"><svg id="eq" role="img" aria-label="누적 손익 차트"></svg></div>
-    <p class="note">노란 구간은 로직을 고를 때 쓰지 않은 시험 구간이에요. 회색 선은 매일 SOXL만 산 경우예요.</p>
+  <section class="card">
+    <div class="calh"><h2 class="h">날짜별 기록</h2>
+      <div class="nav"><button id="prev" aria-label="이전 달">‹</button><span id="mon" class="num"></span><button id="next" aria-label="다음 달">›</button></div></div>
+    <div class="cal" id="cal"></div>
+    <div class="msum" id="msum"></div>
   </section>
 
-  <section class="card sec">
-    <h2>연도별 백테스트</h2>
-    <div class="scroll"><table class="yr" id="yr"></table></div>
+  <section class="card">
+    <h2 class="h">최근 2년 누적 수익</h2>
+    <div class="leg" id="leg"></div>
+    <div class="fig"><svg id="eq" role="img" aria-label="누적 수익 차트"></svg></div>
+    <details><summary>연도별 성적</summary><div style="overflow-x:auto"><table id="yr"></table></div></details>
+    <details><summary>어떻게 계산했나요?</summary><div class="small">
+      <p>미국·아시아 반도체 흐름 등 60여 개 지표로 SOXL이 오를 확률을 계산해요. 55% 이상이면 SOXL, 45% 이하면 SOXS, 그 사이는 쉬어가요.</p>
+      <p>모든 날짜는 그날 알 수 있던 정보로만 다시 계산했어요. 손익은 200만원 기준이고 수수료·환전 비용 0.25%를 뺐어요.</p>
+      <p>손절 규칙도 시험해 봤지만, 3~5% 손절은 오히려 손해였어요. 쓴다면 큰 사고 대비용 10% 정도만 권해요.</p>
+    </div></details>
   </section>
 
-  <section class="card sec legal">
-    <h2>읽기 전에</h2>
-    <p>• 매일 그날 결정 시점에 알 수 있었던 정보만으로 다시 학습해서 추천을 만들었어요. 정보는 미국 전일 종가까지와 한국·일본·대만 당일 장, 정규장 방식은 시초가 갭까지예요. 학습은 매달 새로 해요.</p>
-    <p>• 모델이 계산한 SOXL 상승 확률이 55% 이상이면 SOXL, 45% 이하면 SOXS를 추천하고, 그 사이는 관망이에요. 59% 이상이나 41% 이하는 강한 신호(★)로 표시해요. 모델은 움직임이 컸던 날에 더 큰 비중을 두고 학습해요. 이 기준은 2014년~2025년 11월 개발 구간에서만 정했어요.</p>
-    <p>• 20:30→08:00 방식의 손익은 최근 2년은 시간봉 실제 가격으로 계산했어요. 그 이전은 정규장 시가→종가로 근사했어요. 비용은 왕복 0.25%로 가정했어요.</p>
-    <p>• 손절·익절 규칙(3~15% 손절, 5~20% 익절, 30가지 조합)도 시간봉으로 검증했어요. 3~5% 손절은 성적을 크게 깎았고, 나머지 조합도 두 구간 모두에서 일관되게 나아지지 않아서 넣지 않았어요. 큰 사고를 막기 위한 10% 안전 손절 정도는 성적을 거의 해치지 않았어요.</p>
-    <p>• 하루 방향 예측은 본질적으로 어려워서 적중률 55% 안팎이 현실적인 수준이에요. SOXL/SOXS는 3배 레버리지 상품이라 하루에도 10% 넘게 움직일 수 있어요. 이 페이지는 참고용 신호이고 투자 권유가 아니며, 손실 책임은 본인에게 있어요.</p>
-  </section>
-</div>
+  <p class="foot" id="foot"></p>
+</main>
+
+<div class="dim" id="dim"></div>
+<section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="날짜 상세"><div class="grab"></div><div id="sbody"></div><button class="btn" id="close">닫기</button></section>
+
 <script>
 {
 const DATA=/*__DATA__*/null;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const cls=p=>p==='SOXL'?'L':p==='SOXS'?'S':'N';
-const sgn=v=>v==null?'-':(v>0?'+':'')+Number(v).toFixed(1);
-const pc=v=>v==null?'-':(v>0?'+':'')+v.toFixed(2)+'%';
+const K=p=>p==='SOXL'?'L':p==='SOXS'?'S':'N';
+const won=v=>v==null?'-':(v>0?'+':'')+Number(v).toFixed(0)+'만원';
+const pc=v=>v==null?'-':(v>0?'+':'')+v.toFixed(1)+'%';
 const DOW='일월화수목금토';
 const dt=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
-const kd=s=>{const x=dt(s);return `${x.getMonth()+1}월 ${x.getDate()}일(${DOW[x.getDay()]})`};
-let mode='pre';try{mode=localStorage.getItem('sx-mode')||'pre'}catch(e){}
-if(mode!=='pre'&&mode!=='reg')mode='pre';
-let sel=null,ym=null;
+const kd=s=>{const x=dt(s);return `${x.getMonth()+1}월 ${x.getDate()}일 ${DOW[x.getDay()]}요일`};
+let mode='pre';try{mode=localStorage.getItem('sx-mode')==='reg'?'reg':'pre'}catch(e){}
+let ym=null;
 const M=()=>DATA.modes[mode];
+const last=()=>M().days[M().days.length-1];
+const ten=h=>Math.round((h||0)/10);
 
-function hero(){
-  const t=M().days[M().days.length-1];const c=cls(t.pick);
-  const time=mode==='pre'?'오후 8시 30분':'정규장 시작';
-  const p=Math.round(t.prob*1000)/10;
-  const why=(t.reasons||[]).map(r=>`<li>${esc(r.name)} <b>${esc(r.value)}</b> → ${esc(r.dir)} 쪽</li>`).join('');
-  $('hero').className='card hero '+c;
-  $('hero').innerHTML=`<div class="when">${kd(t.date)} ${time}</div>
-  <div class="lead">${t.pick==='관망'?'오늘의 신호는':(t.strong?'강한 신호, 추천 매수는':'추천 매수는')}</div>
-  <div class="big"><span class="tk">${t.pick}</span><span class="tail">${t.pick==='관망'?'이에요.':'입니다.'}</span></div>
-  <div class="meter"><div class="bar"><div class="zone"></div><div class="pin" style="left:${Math.min(98,Math.max(2,p))}%"></div></div>
-  <div class="mlab"><span>SOXS 쪽</span><span class="num" style="font-size:16px">SOXL 상승 확률 ${p.toFixed(1)}%</span><span>SOXL 쪽</span></div></div>
-  ${order(t)}
-  <div class="why"><b>판단에 가장 크게 작용한 요인</b><ul>${why||'<li>-</li>'}</ul></div>
-  ${mode==='reg'&&!M().pm_note?'<p class="note" style="color:#fff;opacity:.85">정규장 방식은 시초가 갭이 확정된 뒤(23:30 이후) 다시 계산하면 더 정확해요.</p>':''}`;
+function today(){
+  const t=last(),k=K(t.pick),p=t.prob*100,conf=Math.abs(p-50);
+  const lvl=t.pick==='관망'?'애매해요':conf>=9?'강한 신호':'보통 신호';
+  const say=t.pick==='관망'?'오늘 밤은 쉬어가요':`오늘 밤 <b class="${k}">${t.pick}</b>${t.pick==='SOXL'?'을':'를'} 사세요`;
+  const why=t.pick==='관망'?`오를 확률 ${p.toFixed(0)}%로 방향이 애매해요`:`SOXL이 ${t.pick==='SOXL'?'오를':'내릴'} 확률 ${(t.pick==='SOXL'?p:100-p).toFixed(0)}%`;
+  const r=(t.reasons||[]).slice(0,3).map(r=>`<li><span>${esc(r.name)} ${esc(r.value)}</span><span class="${r.dir==='SOXL'?'up':'dn'}">${esc(r.dir)} 쪽</span></li>`).join('');
+  $('today').innerHTML=`<div class="date">${kd(t.date)} ${mode==='pre'?'밤 8시 30분':'밤 정규장'}</div>
+   <h1 class="say">${say}</h1><p class="why1">${why}</p>
+   <div class="gauge"><i style="left:${Math.min(97,Math.max(3,p))}%"></i></div>
+   <div class="glab"><span>SOXS</span><span class="badge ${k}">${lvl}</span><span>SOXL</span></div>
+   ${r?`<details><summary>왜 이렇게 판단했나요?</summary><ul class="rows">${r}</ul></details>`:''}`;
 }
-function order(t){
-  const q=DATA.quote||{};const x=q[t.pick];if(!x||t.pick==='관망'||!q.krw)return '';
-  const buy=(x.price*1.005).toFixed(2),qty=Math.floor(DATA.stake/(x.price*q.krw));
-  const when=mode==='pre'?'20:30 매수, 다음날 08:00 매도':'정규장 시작 직후 매수, 장 마감 직전 매도';
-  return `<div class="why"><b>주문 가이드</b> <span style="opacity:.85">(${esc(when)})</span><ul>
-  <li>계산 시점 ${esc(t.pick)} 가격 <b class="num">$${x.price.toFixed(2)}</b> <span style="opacity:.8">(${esc(x.time)})</span></li>
-  <li>매수: 주문할 때 현재가보다 0.5% 이내 높은 지정가. 지금 가격이면 <b class="num">$${buy}</b>까지</li>
-  <li>수량: 약 <b class="num">${qty}주</b> (200만원, 환율 ${q.krw.toFixed(0)}원)</li>
-  <li>매도: 그때 현재가보다 0.5% 이내 낮은 지정가</li></ul></div>`;
+function order(){
+  const t=last(),q=DATA.quote||{},x=q[t.pick];
+  if(t.pick==='관망'||!x||!q.krw){$('order').style.display='none';return}
+  $('order').style.display='';
+  const qty=Math.floor(DATA.stake/(x.price*q.krw));
+  const pre=mode==='pre';
+  $('order').innerHTML=`<h2 class="h">이렇게 주문하세요</h2><ul class="rows">
+   <li><span>매수</span><span>${pre?'오늘 20:30':'오늘 정규장 시작 직후'}</span></li>
+   <li><span>지정가</span><span class="num">현재가 +0.5% 이내</span></li>
+   <li><span>수량</span><span class="num">약 ${qty}주 · 200만원</span></li>
+   <li><span>매도</span><span>${pre?'내일 08:00':'정규장 마감 직전'}</span></li></ul>
+   <p class="small" style="margin:6px 0 0">참고 가격 $${x.price.toFixed(2)} (${esc(x.time)}) → 지정가 최대 $${(x.price*1.005).toFixed(2)}</p>`;
 }
-function stats(){
+function trust(){
   const s=M().stats,h=s.hold||{},d=s.dev||{};
-  const box=(v,k,c='')=>`<div class="st"><div class="v num ${c}">${v}</div><div class="k">${k}</div></div>`;
-  $('stats').innerHTML=box((h.hit??'-')+'%','시험 구간 적중률')+box(sgn(h.pnl),'시험 구간 손익(만원)',h.pnl>0?'pos':'neg')
-   +box((d.hit??'-')+'%','개발 구간 적중률 (2014~)')+box(sgn(d.pnl),'개발 구간 손익(만원)',d.pnl>0?'pos':'neg')
-   +box(sgn(h.mdd),'시험 구간 최대 낙폭(만원)','neg')+box(`${h.trades??0}/${h.days??0}`,'시험 구간 매수일/전체일');
-  const ds=s.dev_strong||{},hs=s.hold_strong||{};
-  $('stats').innerHTML+=`<div class="st" style="grid-column:1/-1"><div class="k">강한 신호만 따랐다면 (확률 59% 이상/41% 이하)</div><div class="num" style="font-size:20px;font-weight:600">개발 ${ds.hit??'-'}% · ${ds.trades??0}회 · ${sgn(ds.pnl)}만원 &nbsp;|&nbsp; 시험 ${hs.hit??'-'}% · ${hs.trades??0}회 · ${sgn(hs.pnl)}만원</div></div>`;
-  $('statnote').textContent=`시험 구간은 ${DATA.holdout} 이후예요. 관망한 날은 적중률에서 빠져요.`;
+  const g=(h.hit||0)>=57&&(d.hit||0)>=54?['var(--green)','믿을 만한 편이에요','두 기간 모두 절반 넘게 맞혔어요']:(h.hit||0)>=53&&(h.pnl||0)>0?['#ffb331','참고할 만해요','동전 던지기보다 조금 나은 수준이에요']:['var(--red)','조심해서 보세요','최근 1년 성적이 약했어요'];
+  const bars=n=>`<div class="bars">${Array.from({length:10},(_,i)=>`<i class="${i<n?'on':''}"></i>`).join('')}</div>`;
+  const sc=(t,x,sub)=>`<div class="sc"><div class="t">${t}</div><div class="big num">${x.hit??'-'}%</div>${bars(ten(x.hit))}<div class="s">10번 중 ${ten(x.hit)}번 맞힘 · ${x.trades??0}번 매수</div><div class="s ${x.pnl>0?'up':'dn'}" style="font-weight:600">${won(x.pnl)}</div><div class="s">${sub}</div></div>`;
+  $('trust').innerHTML=`<h2 class="h">이 신호, 믿어도 될까요?</h2>
+   <div class="light"><span class="dot" style="background:${g[0]}"></span><div><b>${g[1]}</b><p>${g[2]}</p></div></div>
+   <div class="score">${sc('최근 1년',h,'실전처럼 검증')}${sc('지난 12년',d,'2014~2025년')}</div>
+   <p class="small" style="margin:12px 0 0">최근 1년 가장 크게 잃었던 구간 ${won(h.mdd)}</p>`;
 }
 function months(){return [...new Set(M().days.map(x=>x.date.slice(0,7)))]}
 function cal(){
   const ms=months();if(!ym||!ms.includes(ym))ym=ms[ms.length-1];
-  const [y,m]=ym.split('-').map(Number);$('mon').textContent=`${y}년 ${m}월`;
+  const [y,m]=ym.split('-').map(Number);$('mon').textContent=`${y}.${String(m).padStart(2,'0')}`;
   $('prev').disabled=ym===ms[0];$('next').disabled=ym===ms[ms.length-1];
-  const map=Object.fromEntries(M().days.filter(x=>x.date.startsWith(ym)).map(x=>[x.date,x]));
-  let h=['월','화','수','목','금'].map(d=>`<div class="dow">${d}</div>`).join('');
-  const first=new Date(y,m-1,1),last=new Date(y,m,0).getDate();
-  let lead=(first.getDay()+6)%7;if(lead>4)lead=0;
-  for(let i=0;i<lead;i++)h+='<div></div>';
-  for(let d=1;d<=last;d++){
-    const wd=new Date(y,m-1,d).getDay();if(wd===0||wd===6)continue;
+  const rows=M().days.filter(x=>x.date.startsWith(ym)),map=Object.fromEntries(rows.map(x=>[x.date,x]));
+  let h='월화수목금'.split('').map(d=>`<div class="dw">${d}</div>`).join('');
+  let lead=(new Date(y,m-1,1).getDay()+6)%7;if(lead>4)lead=0;h+='<div></div>'.repeat(lead);
+  const nd=new Date(y,m,0).getDate(),td=last().date;
+  for(let d=1;d<=nd;d++){const wd=new Date(y,m-1,d).getDay();if(!wd||wd===6)continue;
     const k=`${ym}-${String(d).padStart(2,'0')}`,x=map[k];
-    if(!x){h+=`<div class="day empty"><span class="d num">${d}</span></div>`;continue}
-    const pn=x.pnl==null?`<span class="w">대기</span>`:(x.pick==='관망'?`<span class="w">쉼</span>`:`<span class="p num ${x.pnl>0?'pos':'neg'}">${sgn(x.pnl)}</span>`);
-    h+=`<button class="day${sel===k?' sel':''}" data-k="${k}"><span class="d num">${d}</span><span class="chip tk ${cls(x.pick)}">${x.pick}${x.strong&&x.pick!=='관망'?'★':''}</span>${pn}</button>`;
-  }
+    if(!x){h+=`<div class="dy e"><span class="n">${d}</span></div>`;continue}
+    const sym=x.pick==='관망'?'쉼':x.pick;
+    const pn=x.pnl==null?'<span class="n">대기</span>':x.pick==='관망'?'<span class="n">-</span>':`<span class="p num ${x.pnl>0?'up':'dn'}">${x.pnl>0?'+':''}${x.pnl.toFixed(0)}</span>`;
+    h+=`<button class="dy${k===td?' today':''}" data-k="${k}" aria-label="${kd(k)} ${x.pick}"><span class="n">${d}</span><span class="k ${K(x.pick)}">${sym}</span>${pn}</button>`}
   $('cal').innerHTML=h;
+  const tr=rows.filter(x=>x.pnl!=null&&x.pick!=='관망'),w=tr.filter(x=>x.hit).length,sum=tr.reduce((a,x)=>a+x.pnl,0);
+  $('msum').innerHTML=tr.length?`이번 달 ${tr.length}번 매수, ${w}번 맞힘 · <b class="${sum>0?'up':'dn'}">${won(sum)}</b> <span style="color:var(--g5)">(칸의 숫자는 만원)</span>`:'이번 달 매수 기록이 없어요';
 }
-function detail(){
-  const days=M().days;const x=days.find(d=>d.date===sel)||days[days.length-1];
-  const r=(x.reasons||[]).map(r=>`<tr><td>${esc(r.name)} <span class="num">${esc(r.value)}</span></td><td class="tag${cls(r.dir)}">${esc(r.dir)} 쪽</td></tr>`).join('');
-  $('detail').innerHTML=`<h3>${kd(x.date)}</h3>
-  <div>추천 <span class="tag${cls(x.pick)}">${x.pick}</span> · SOXL 상승 확률 <span class="num">${(x.prob*100).toFixed(1)}%</span></div>
-  <table><tr><td>그날 SOXL 수익률</td><td class="num">${pc(x.lret)}</td></tr><tr><td>그날 SOXS 수익률</td><td class="num">${pc(x.sret)}</td></tr>
-  <tr><td>손익(200만원, 비용 차감)</td><td class="num ${x.pnl>0?'pos':x.pnl<0?'neg':''}">${x.pnl==null?'대기':sgn(x.pnl)+'만원'}</td></tr>
-  <tr><td>결과</td><td>${x.pnl==null?'-':x.hit==null?'관망':x.hit?'적중':'빗나감'}</td></tr></table>
-  <h3 style="margin-top:16px;font-size:16px">추천 이유 (영향 큰 순)</h3>
-  <table>${r||'<tr><td>이유 정보 없음</td><td></td></tr>'}</table>
-  ${x.src==='근사'&&x.pnl!=null?'<p class="note">이 날 손익은 정규장 시가→종가로 근사한 값이에요.</p>':''}`;
+function sheet(k){
+  const x=M().days.find(d=>d.date===k);if(!x)return;
+  const r=(x.reasons||[]).map(r=>`<li><span>${esc(r.name)} ${esc(r.value)}</span><span class="${r.dir==='SOXL'?'up':'dn'}">${esc(r.dir)} 쪽</span></li>`).join('');
+  const res=x.pnl==null?'결과 대기 중':x.pick==='관망'?'쉬어간 날':x.hit?'맞혔어요':'빗나갔어요';
+  $('sbody').innerHTML=`<div class="date">${kd(x.date)}</div><h2 class="say" style="font-size:24px">${x.pick==='관망'?'쉬어간 날':`<b class="${K(x.pick)}">${x.pick}</b> 추천`} · ${res}</h2>
+   <ul class="rows"><li><span>손익</span><span class="num ${x.pnl>0?'up':x.pnl<0?'dn':''}">${x.pnl==null?'-':won(x.pnl)}</span></li>
+   <li><span>SOXL 그날</span><span class="num">${pc(x.lret)}</span></li><li><span>SOXS 그날</span><span class="num">${pc(x.sret)}</span></li>
+   <li><span>SOXL 오를 확률</span><span class="num">${(x.prob*100).toFixed(0)}%</span></li></ul>
+   ${r?`<h3 class="h" style="font-size:17px;margin:14px 0 0">판단 이유</h3><ul class="rows">${r}</ul>`:''}`;
+  $('dim').classList.add('on');$('sheet').classList.add('on');$('close').focus();
 }
+const hide=()=>{$('dim').classList.remove('on');$('sheet').classList.remove('on')};
 function eq(){
   const s=$('eq'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
-  const d=M().days.filter(x=>x.pnl!=null);let a=0,b=0;
-  const pts=d.map(x=>{a+=x.pnl;b+=((x.lret||0)/100-DATA.cost)*DATA.stake/1e4;return [x.date,a,b]});
+  let a=0,b=0;const pts=M().days.filter(x=>x.pnl!=null).map(x=>{a+=x.pnl;b+=((x.lret||0)/100-DATA.cost)*DATA.stake/1e4;return [x.date,a,b]});
   if(pts.length<2){s.innerHTML='';return}
-  const vals=pts.flatMap(p=>[p[1],p[2]]),lo=Math.min(0,...vals),hi=Math.max(0,...vals);
-  const P={l:W<520?8:52,r:12,t:12,b:26},X=i=>P.l+i/(pts.length-1)*(W-P.l-P.r),Y=v=>P.t+(hi-v)/(hi-lo||1)*(H-P.t-P.b);
+  const v=pts.flatMap(p=>[p[1],p[2]]),lo=Math.min(0,...v),hi=Math.max(0,...v),X=i=>4+i/(pts.length-1)*(W-8),Y=q=>8+(hi-q)/(hi-lo||1)*(H-30);
+  const L=k=>pts.map((p,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(p[k]).toFixed(1)).join('');
   const h0=pts.findIndex(p=>p[0]>=DATA.holdout);
-  let g='';
-  if(h0>=0)g+=`<rect x="${X(h0)}" y="${P.t}" width="${W-P.r-X(h0)}" height="${H-P.t-P.b}" fill="#f5b70026"/>`;
-  for(let i=0;i<=5;i++){const v=lo+(hi-lo)*i/5;g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="currentColor" opacity=".08"/>`;if(W>=520)g+=`<text x="${P.l-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="currentColor" opacity=".6">${Math.round(v)}</text>`}
-  g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="currentColor" opacity=".35"/>`;
-  const line=k=>pts.map((p,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(p[k]).toFixed(1)).join('');
-  g+=`<path d="${line(2)}" fill="none" stroke="#8b94a3" stroke-width="1.5"/><path d="${line(1)}" fill="none" stroke="#e0162b" stroke-width="2.5"/>`;
-  [0,Math.floor(pts.length/2),pts.length-1].forEach((i,j)=>g+=`<text x="${X(i)}" y="${H-6}" font-size="12" fill="currentColor" opacity=".6" text-anchor="${['start','middle','end'][j]}">${pts[i][0].slice(0,7)}</text>`);
+  s.innerHTML=`${h0>=0?`<text x="${X(h0)+4}" y="${H-4}" font-size="12" fill="currentColor" opacity=".5">최근 1년</text><line x1="${X(h0)}" x2="${X(h0)}" y1="8" y2="${H-22}" stroke="currentColor" opacity=".15" stroke-dasharray="3 3"/>`:''}
+   <line x1="4" x2="${W-4}" y1="${Y(0)}" y2="${Y(0)}" stroke="currentColor" opacity=".2"/>
+   <path d="${L(2)}" fill="none" stroke="#b0b8c1" stroke-width="1.5"/><path d="${L(1)}" fill="none" stroke="#f04452" stroke-width="2.5" stroke-linejoin="round"/>
+   <text x="4" y="${H-4}" font-size="12" fill="currentColor" opacity=".5">${pts[0][0].slice(0,7)}</text>`;
   const e=pts[pts.length-1];
-  $('eqleg').innerHTML=`<span class="tagL">━ 추천대로 ${sgn(e[1])}만원</span> &nbsp; <span class="tagN">━ 매일 SOXL만 ${sgn(e[2])}만원</span>`;
-  s.innerHTML=g;
+  $('leg').innerHTML=`<span><b class="up">●</b> 추천대로 <b class="num ${e[1]>0?'up':'dn'}">${won(e[1])}</b></span><span style="color:var(--g5)">● 매일 SOXL만 <b class="num">${won(e[2])}</b></span>`;
 }
 function yr(){
-  const Y=M().yearly;let h='<tr><th>연도</th><th>매수일/전체</th><th>적중률</th><th>손익(만원)</th><th>1회 평균</th><th>최대 낙폭</th></tr>';
-  Object.keys(Y).forEach(y=>{const s=Y[y];if(!s)return;h+=`<tr><td>${y}</td><td class="num">${s.trades}/${s.days}</td><td class="num">${s.hit}%</td><td class="num ${s.pnl>0?'pos':'neg'}">${sgn(s.pnl)}</td><td class="num">${s.avg.toFixed(2)}</td><td class="num">${sgn(s.mdd)}</td></tr>`});
+  let h='<tr><th>연도</th><th>매수</th><th>맞힘</th><th>손익</th></tr>';
+  Object.entries(M().yearly).forEach(([y,s])=>{if(s)h+=`<tr><td>${y}</td><td class="num">${s.trades}번</td><td class="num">${s.hit}%</td><td class="num ${s.pnl>0?'up':'dn'}">${won(s.pnl)}</td></tr>`});
   $('yr').innerHTML=h;
 }
 function render(){
   $('mPre').setAttribute('aria-pressed',mode==='pre');$('mReg').setAttribute('aria-pressed',mode==='reg');
-  $('gen').textContent=`${DATA.generated} 기준 데이터로 계산했어요. 규칙 기반 모델의 신호이며 투자 권유가 아니에요.`;
-  hero();stats();cal();detail();eq();yr();
+  $('foot').textContent=`${DATA.generated} 업데이트 · 참고용 신호이며 투자 권유가 아니에요`;
+  today();order();trust();cal();eq();yr();
 }
 const setMode=m=>{mode=m;try{localStorage.setItem('sx-mode',m)}catch(e){}render()};
 $('mPre').addEventListener('click',()=>setMode('pre'));$('mReg').addEventListener('click',()=>setMode('reg'));
 $('prev').addEventListener('click',()=>{const ms=months();ym=ms[Math.max(0,ms.indexOf(ym)-1)];cal()});
 $('next').addEventListener('click',()=>{const ms=months();ym=ms[Math.min(ms.length-1,ms.indexOf(ym)+1)];cal()});
-$('cal').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;sel=b.dataset.k;cal();detail()});
+$('cal').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)sheet(b.dataset.k)});
+$('dim').addEventListener('click',hide);$('close').addEventListener('click',hide);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hide()});
 const ro=new ResizeObserver(eq);ro.observe($('eq'));
 render();
 }
