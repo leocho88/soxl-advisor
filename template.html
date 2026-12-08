@@ -76,6 +76,14 @@ summary::after{content:"⌄";font-size:18px}details[open] summary::after{content
 table{width:100%;border-collapse:collapse;font-size:14px}
 th,td{padding:8px 4px;text-align:right;border-bottom:1px solid var(--g2);white-space:nowrap}
 th{color:var(--g5);font-weight:500}th:first-child,td:first-child{text-align:left}
+.form label{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:52px;border-bottom:1px solid var(--g1);color:var(--g7)}
+.form span{display:flex;align-items:center;gap:6px;color:var(--g9);font-weight:600}
+.form input,.form select{font:inherit;font-size:17px;font-weight:600;color:var(--g9);background:var(--g1);border:0;border-radius:10px;padding:8px 10px;width:110px;text-align:right}
+.form select{width:auto;text-align:left}
+.form input:focus,.form select:focus{outline:2px solid var(--blue)}
+.act{margin-top:18px;border-radius:18px;padding:18px;background:var(--g1)}
+.act .v{font-size:24px;font-weight:700;margin:0 0 6px}
+.act ol{margin:8px 0 0;padding-left:20px;color:var(--g7)}.act li{margin:4px 0}
 .foot{text-align:center;font-size:13px;color:var(--g5);padding:8px 24px}
 .dim{position:fixed;inset:0;background:#0007;opacity:0;pointer-events:none;transition:opacity .2s}
 .dim.on{opacity:1;pointer-events:auto}
@@ -96,6 +104,17 @@ th{color:var(--g5);font-weight:500}th:first-child,td:first-child{text-align:left
 
   <section class="card" id="today" aria-live="polite"></section>
   <section class="card" id="order"></section>
+  <section class="card" id="mine">
+    <h2 class="h">내 계좌로 보면</h2>
+    <div class="form">
+      <label>운용 자금<span><input id="iCap" inputmode="numeric" placeholder="1000"> 만원</span></label>
+      <label>한 번에 넣을 비중<span><input id="iPct" inputmode="numeric" placeholder="20"> %</span></label>
+      <label>지금 들고 있는 종목<span><select id="iTk"><option value="">없음</option><option>SOXL</option><option>SOXS</option></select></span></label>
+      <label class="hv">보유 수량<span><input id="iQty" inputmode="decimal" placeholder="0"> 주</span></label>
+      <label class="hv">평균 단가<span>$ <input id="iAvg" inputmode="decimal" placeholder="0.00"></span></label>
+    </div>
+    <div id="advice"></div>
+  </section>
   <section class="card" id="trust"></section>
 
   <section class="card">
@@ -113,6 +132,7 @@ th{color:var(--g5);font-weight:500}th:first-child,td:first-child{text-align:left
     <details><summary>어떻게 계산했나요?</summary><div class="small">
       <p>미국·아시아 반도체 흐름 등 60여 개 지표로 SOXL이 오를 확률을 계산해요. 55% 이상이면 SOXL, 45% 이하면 SOXS, 그 사이는 쉬어가요.</p>
       <p>모든 날짜는 그날 알 수 있던 정보로만 다시 계산했어요. 손익은 200만원 기준이고 수수료·환전 비용 0.25%를 뺐어요.</p>
+      <p>들고 있는 종목을 다음 날까지 계속 들고 가거나, 손실 중에 물타기를 하는 6가지 방법도 2024년부터 실제 시간대 가격으로 시험했어요. 모두 매일 정리하는 것보다 손실과 낙폭이 컸어요.</p>
       <p>손절 규칙도 시험해 봤지만, 3~5% 손절은 오히려 손해였어요. 쓴다면 큰 사고 대비용 10% 정도만 권해요.</p>
     </div></details>
   </section>
@@ -156,14 +176,50 @@ function order(){
   const t=last(),q=DATA.quote||{},x=q[t.pick];
   if(t.pick==='관망'||!x||!q.krw){$('order').style.display='none';return}
   $('order').style.display='';
-  const qty=Math.floor(DATA.stake/(x.price*q.krw));
+  const cap=parseFloat($('iCap').value)||0,amt=cap?cap*(Math.min(100,parseFloat($('iPct').value)||20))/100*1e4:DATA.stake;
+  const qty=Math.floor(amt/(x.price*q.krw));
   const pre=mode==='pre';
   $('order').innerHTML=`<h2 class="h">이렇게 주문하세요</h2><ul class="rows">
    <li><span>매수</span><span>${pre?'오늘 20:30':'오늘 정규장 시작 직후'}</span></li>
    <li><span>지정가</span><span class="num">현재가 +0.5% 이내</span></li>
-   <li><span>수량</span><span class="num">약 ${qty}주 · 200만원</span></li>
+   <li><span>수량</span><span class="num">약 ${qty}주 · ${Math.round(amt/1e4)}만원</span></li>
    <li><span>매도</span><span>${pre?'내일 08:00':'정규장 마감 직전'}</span></li></ul>
    <p class="small" style="margin:6px 0 0">참고 가격 $${x.price.toFixed(2)} (${esc(x.time)}) → 지정가 최대 $${(x.price*1.005).toFixed(2)}</p>`;
+}
+const F=['iCap','iPct','iTk','iQty','iAvg'];
+function loadForm(){try{const v=JSON.parse(localStorage.getItem('sx-pos')||'{}');F.forEach(k=>{if(v[k]!=null)$(k).value=v[k]})}catch(e){}}
+function saveForm(){try{localStorage.setItem('sx-pos',JSON.stringify(Object.fromEntries(F.map(k=>[k,$(k).value]))))}catch(e){}}
+function advise(){
+  const t=last(),q=DATA.quote||{},pre=mode==='pre';
+  const cap=parseFloat($('iCap').value)||0,pct=Math.min(100,parseFloat($('iPct').value)||20);
+  const tk=$('iTk').value,qty=parseFloat($('iQty').value)||0,avg=parseFloat($('iAvg').value)||0;
+  document.querySelectorAll('.hv').forEach(e=>e.style.display=tk?'':'none');
+  if(!cap&&!tk){$('advice').innerHTML='<p class="small" style="margin:14px 0 0">운용 자금을 넣으면 오늘 얼마를 넣을지, 들고 있는 종목을 어떻게 할지 알려드려요.</p>';return}
+  const target=cap*pct/100,fx=q.krw||0;
+  const px=tk&&q[tk]?q[tk].price:0,val=px&&fx?qty*px*fx/1e4:0,pl=avg&&px?(px/avg-1)*100:null;
+  const worst=Math.min(...M().days.filter(x=>x.pnl!=null&&x.pick!=='관망').map(x=>x.pnl/ (DATA.stake/1e4)));
+  const buyT=pre?'오늘 20:30':'오늘 정규장 시작 직후',sellT=pre?'내일 08:00':'정규장 마감 직전';
+  const sh=(won,tkr)=>q[tkr]&&fx?` (약 ${Math.floor(won*1e4/(q[tkr].price*fx))}주)`:'';
+  let v,c,steps=[];
+  if(!tk){
+    if(t.pick==='관망'){v='오늘은 쉬어가요';c='';steps=['매수하지 않아요']}
+    else{v=`${t.pick} ${Math.round(target)}만원 새로 매수`;c=K(t.pick);steps=[`${buyT}에 ${Math.round(target)}만원${sh(target,t.pick)} 지정가 매수`,`${sellT}에 전부 매도`]}
+  }else{
+    const now=`지금 ${tk} ${qty}주${val?`, 약 ${Math.round(val)}만원`:''}${pl!=null?`, 수익률 ${pl>0?'+':''}${pl.toFixed(1)}%`:''}`;
+    if(t.pick===tk){
+      const gap=target-val;
+      if(!val||Math.abs(gap)<target*0.15){v='그대로 홀드';c=K(tk);steps=[now,`오늘 밤 신호도 ${tk}라서 그대로 들고 가요`,`${sellT}에 전부 매도`]}
+      else if(gap>0){v=`${Math.round(gap)}만원만 추가`;c=K(tk);steps=[now,`신호가 같아서 목표 금액 ${Math.round(target)}만원까지만 채워요${sh(gap,tk)}`,`손실을 메우려는 물타기는 아니에요. 목표 금액을 넘기지 마세요`,`${sellT}에 전부 매도`]}
+      else{v=`${Math.round(-gap)}만원어치 줄이기`;c=K(tk);steps=[now,`목표 금액 ${Math.round(target)}만원보다 많아요${sh(-gap,tk)} 매도`,`${sellT}에 남은 수량도 전부 매도`]}
+    }else{
+      v=t.pick==='관망'?'전부 정리':`정리 후 ${t.pick}로 갈아타기`;c=t.pick==='관망'?'':K(t.pick);
+      steps=[now,`오늘 밤 신호가 ${t.pick==='관망'?'관망':t.pick}라서 ${tk}는 ${buyT}까지 전부 매도`];
+      if(t.pick!=='관망')steps.push(`같은 시각 ${t.pick} ${Math.round(target)}만원${sh(target,t.pick)} 매수, ${sellT}에 매도`);
+      if(pl!=null&&pl<0)steps.push('손실 중이라도 물타기는 하지 않아요. 백테스트에서 낙폭만 커졌어요');
+    }
+  }
+  $('advice').innerHTML=`<div class="act"><p class="v ${c==='L'?'up':c==='S'?'dn':''}">${esc(v)}</p><ol>${steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>
+   ${target&&isFinite(worst)?`<p class="small" style="margin:10px 0 0">${Math.round(target)}만원이면 최근 2년 가장 나빴던 하루 기준 ${Math.round(target*worst)}만원까지 잃을 수 있어요.</p>`:''}</div>`;
 }
 function trust(){
   const s=M().stats,h=s.hold||{},d=s.dev||{};
@@ -228,13 +284,14 @@ function yr(){
 function render(){
   $('mPre').setAttribute('aria-pressed',mode==='pre');$('mReg').setAttribute('aria-pressed',mode==='reg');
   $('foot').textContent=`${DATA.generated} 업데이트 · 참고용 신호이며 투자 권유가 아니에요`;
-  today();order();trust();cal();eq();yr();
+  today();order();advise();trust();cal();eq();yr();
 }
 const setMode=m=>{mode=m;try{localStorage.setItem('sx-mode',m)}catch(e){}render()};
 $('mPre').addEventListener('click',()=>setMode('pre'));$('mReg').addEventListener('click',()=>setMode('reg'));
 $('prev').addEventListener('click',()=>{const ms=months();ym=ms[Math.max(0,ms.indexOf(ym)-1)];cal()});
 $('next').addEventListener('click',()=>{const ms=months();ym=ms[Math.min(ms.length-1,ms.indexOf(ym)+1)];cal()});
 $('cal').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)sheet(b.dataset.k)});
+loadForm();F.forEach(k=>$(k).addEventListener('input',()=>{saveForm();order();advise()}));
 $('dim').addEventListener('click',hide);$('close').addEventListener('click',hide);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hide()});
 const ro=new ResizeObserver(eq);ro.observe($('eq'));
