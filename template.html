@@ -197,7 +197,7 @@ function today(){
   const why=t.pick==='관망'?`오를 확률 ${p.toFixed(0)}%로 방향이 애매해요`:`SOXL이 ${t.pick==='SOXL'?'오를':'내릴'} 확률 ${(t.pick==='SOXL'?p:100-p).toFixed(0)}%`;
   const r=(t.reasons||[]).slice(0,3).map(r=>`<li><span>${esc(r.name)} ${esc(r.value)}</span><span class="${r.dir==='SOXL'?'up':'dn'}">${esc(r.dir)} 쪽</span></li>`).join('');
   $('today').innerHTML=`<div class="date">${kd(t.date)} ${mode==='pre'?'밤 8시 30분':'밤 정규장'}</div>
-   <h1 class="say">${say}</h1><p class="why1">${why}</p>${mode==='pre'&&+DATA.generated.slice(11,13)<16?'<p class="badge" style="margin-top:10px">아시아 장 마감 전 잠정 신호예요. 저녁 8시에 다시 계산돼요</p>':''}
+   <h1 class="say">${say}</h1><p class="why1">${why}</p>${mode==='pre'&&+DATA.generated.slice(11,13)<16?'<p class="badge" style="margin-top:10px">아시아 장 마감 전 잠정 신호예요. 저녁 7시 40분쯤 다시 계산돼요</p>':''}
    <div class="gauge"><i style="left:${Math.min(97,Math.max(3,p))}%"></i></div>
    <div class="glab"><span>SOXS</span><span class="badge ${k}">${lvl}</span><span>SOXL</span></div>
    ${r?`<details><summary>왜 이렇게 판단했나요?</summary><ul class="rows">${r}</ul></details>`:''}`;
@@ -221,7 +221,7 @@ function order(){
      <ul class="rows"><li><span>기준</span><span class="num">현재가 $${x.price.toFixed(2)} +0.5%</span></li>
      <li><span>매도</span><span>${pre?'내일 08:00 · 현재가 −0.5%':'마감 직전 · 현재가 −0.5%'}</span></li>
      <li><span>금액</span><span class="num">${Math.round(amt/1e4)}만원</span></li></ul>
-     <p class="small" style="margin:6px 0 0">${esc(x.time)} 가격 기준이에요. 주문할 때 현재가가 다르면 그 가격 +0.5%까지만 사세요.${pre?' 매도 지정가는 매일 07:50에 이 화면에서 다시 계산돼요.':''}</p>${tKeys()&&qty>0?`<button class="btn pri" data-to="${t.pick}|BUY|${lim.toFixed(2)}|${qty}">토스로 매수 주문</button>`:''}`;
+     <p class="small" style="margin:6px 0 0">${esc(x.time)} 가격 기준이에요. 주문할 때 현재가가 다르면 그 가격 +0.5%까지만 사세요.${pre?' 매도 지정가는 매일 07:40쯤 이 화면에서 다시 계산돼요.':''}</p>${tKeys()&&qty>0?`<button class="btn pri" data-to="${t.pick}|BUY|${lim.toFixed(2)}|${qty}">토스로 매수 주문</button>`:''}`;
   }
   $('order').style.display=h?'':'none';$('order').innerHTML=h;
 }
@@ -448,9 +448,9 @@ function yr(){
   Object.entries(M().yearly).forEach(([y,s])=>{if(s)h+=`<tr><td>${y}</td><td class="num">${s.trades}번</td><td class="num">${s.hit}%</td><td class="num ${s.pnl>0?'up':'dn'}">${won(s.pnl)}</td></tr>`});
   $('yr').innerHTML=h;
 }
-const RUNS=[[7,50],[20,5],[23,45]];
+const RUNS=[[7,41],[19,37],[23,17]];
 function nextRun(){const n=new Date(),k=new Date(n.toLocaleString('en-US',{timeZone:'Asia/Seoul'}));const m=k.getHours()*60+k.getMinutes();
-  for(const [h,mi] of RUNS)if(h*60+mi>m)return `${h}:${String(mi).padStart(2,'0')}`;return '내일 07:50'}
+  for(const [h,mi] of RUNS)if(h*60+mi>m)return `${h}:${String(mi).padStart(2,'0')}`;return '내일 07:41'}
 let tt;const toast=s=>{$('toast').textContent=s;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),2600)};
 async function refresh(){
   const b=$('ref');b.disabled=true;b.textContent='불러오는 중…';

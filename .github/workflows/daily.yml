@@ -1,9 +1,15 @@
 name: daily-recommendation
 on:
   schedule:
-    - cron: "5 11 * * 1-5"    # 20:05 KST: 20:30 매수 전 추천
-    - cron: "45 14 * * 1-5"   # 23:45 KST: 정규장 시초가 갭 반영
-    - cron: "50 22 * * 0-4"   # 07:50 KST: 08:00 매도 지정가 갱신
+    # GitHub 예약 실행은 가끔 건너뛰어서(12/8 저녁 2회 누락) 시간대마다 여러 번 잡아 둠. 정각은 혼잡해서 피함.
+    - cron: "37 10 * * 1-5"   # 19:37 KST: 20:30 매수 전 추천
+    - cron: "53 10 * * 1-5"   # 19:53 KST (예비)
+    - cron: "7 11 * * 1-5"    # 20:07 KST (예비)
+    - cron: "17 14 * * 1-5"   # 23:17 KST: 정규장 시초가 갭 반영 (서머타임 22:30 개장)
+    - cron: "43 14 * * 1-5"   # 23:43 KST (겨울 23:30 개장 후)
+    - cron: "3 15 * * 1-5"    # 00:03 KST (예비)
+    - cron: "41 22 * * 0-4"   # 07:41 KST: 08:00 매도 지정가 갱신
+    - cron: "52 22 * * 0-4"   # 07:52 KST (예비)
   workflow_dispatch:
 permissions:
   contents: write
@@ -11,7 +17,7 @@ permissions:
   id-token: write
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
