@@ -141,7 +141,19 @@ def main():
     L = pre_returns("SOXL"); S = pre_returns("SOXS")
     P = pd.DataFrame({"L_pre": L.ret, "S_pre": S.ret}).dropna()
 
-    out = {"session": session.strftime("%Y-%m-%d"), "generated": pd.Timestamp.now(tz="Asia/Seoul").strftime("%Y-%m-%d %H:%M"),
+    # 주문 가이드용 최신 시세(계산 시점)와 환율
+    quote = {}
+    try:
+        from prem import load_h
+        for t in ("SOXL", "SOXS"):
+            h = load_h(t)
+            quote[t] = {"price": round(float(h["Close"].iloc[-1]), 2),
+                        "time": h.index[-1].tz_convert("Asia/Seoul").strftime("%m/%d %H:%M")}
+        fx = E.load_daily("KRW=X")
+        quote["krw"] = round(float(fx["Close"].iloc[-1]), 1)
+    except Exception as e:  # noqa
+        print("시세 정보 생략:", e)
+    out = {"session": session.strftime("%Y-%m-%d"), "quote": quote, "generated": pd.Timestamp.now(tz="Asia/Seoul").strftime("%Y-%m-%d %H:%M"),
            "thresh": THRESH, "holdout": HOLDOUT, "cost": E.COST, "stake": E.STAKE, "modes": {}}
     for mode, feats in (("pre", fp), ("reg", fr)):
         print("모드", mode, "워크포워드 중...")

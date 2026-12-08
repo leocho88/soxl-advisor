@@ -163,8 +163,19 @@ function hero(){
   <div class="big"><span class="tk">${t.pick}</span><span class="tail">${t.pick==='관망'?'이에요.':'입니다.'}</span></div>
   <div class="meter"><div class="bar"><div class="zone"></div><div class="pin" style="left:${Math.min(98,Math.max(2,p))}%"></div></div>
   <div class="mlab"><span>SOXS 쪽</span><span class="num" style="font-size:16px">SOXL 상승 확률 ${p.toFixed(1)}%</span><span>SOXL 쪽</span></div></div>
+  ${order(t)}
   <div class="why"><b>판단에 가장 크게 작용한 요인</b><ul>${why||'<li>-</li>'}</ul></div>
   ${mode==='reg'&&!M().pm_note?'<p class="note" style="color:#fff;opacity:.85">정규장 방식은 시초가 갭이 확정된 뒤(23:30 이후) 다시 계산하면 더 정확해요.</p>':''}`;
+}
+function order(t){
+  const q=DATA.quote||{};const x=q[t.pick];if(!x||t.pick==='관망'||!q.krw)return '';
+  const buy=(x.price*1.005).toFixed(2),qty=Math.floor(DATA.stake/(x.price*q.krw));
+  const when=mode==='pre'?'20:30 매수, 다음날 08:00 매도':'정규장 시작 직후 매수, 장 마감 직전 매도';
+  return `<div class="why"><b>주문 가이드</b> <span style="opacity:.85">(${esc(when)})</span><ul>
+  <li>계산 시점 ${esc(t.pick)} 가격 <b class="num">$${x.price.toFixed(2)}</b> <span style="opacity:.8">(${esc(x.time)})</span></li>
+  <li>매수: 주문할 때 현재가보다 0.5% 이내 높은 지정가. 지금 가격이면 <b class="num">$${buy}</b>까지</li>
+  <li>수량: 약 <b class="num">${qty}주</b> (200만원, 환율 ${q.krw.toFixed(0)}원)</li>
+  <li>매도: 그때 현재가보다 0.5% 이내 낮은 지정가</li></ul></div>`;
 }
 function stats(){
   const s=M().stats,h=s.hold||{},d=s.dev||{};
