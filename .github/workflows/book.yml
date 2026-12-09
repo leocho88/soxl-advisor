@@ -27,7 +27,7 @@ jobs:
           if git ls-remote --exit-code --heads origin orderbook >/dev/null; then
             git fetch -q origin orderbook && git worktree add ob origin/orderbook && (cd ob && git checkout -q -B orderbook)
           else
-            git worktree add --detach ob && (cd ob && git checkout -q --orphan orderbook && git rm -rq . && echo "# 호가·체결 기록 (매일 19:30~20:30 KST)" > README.md)
+            git worktree add --detach ob && (cd ob && git checkout -q --orphan orderbook && git rm -rqf . && echo "# 호가·체결 기록 (매일 19:30~20:30 KST)" > README.md)
           fi
           mkdir -p ob/book && rm -rf book && ln -s "$PWD/ob/book" book
       - name: 수집
