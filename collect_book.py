@@ -68,11 +68,13 @@ def snap(path):
             r.update({"ts_kst": ts.strftime("%Y-%m-%d %H:%M:%S"), "ticker": t})
             b, a = r.get("bid"), r.get("ask")
             r["spread_bp"] = round((a - b) / ((a + b) / 2) * 1e4, 2) if b and a and a > b > 0 else None
+            l = r.get("last")
+            r["valid"] = bool(b and a and l and a >= b and abs((a + b) / 2 / l - 1) < 0.05)  # 엉뚱한 값(장 마감 후 등) 거르기
             r["imbalance"] = (round((r["bid_size"] - r["ask_size"]) / (r["bid_size"] + r["ask_size"]), 3)
                               if r.get("bid_size") and r.get("ask_size") else None)
             rows.append(r)
     df = pd.DataFrame(rows)
-    cols = ["ts_kst", "ticker", "source", "bid", "ask", "bid_size", "ask_size", "spread_bp", "imbalance", "last", "volume",
+    cols = ["ts_kst", "ticker", "source", "bid", "ask", "bid_size", "ask_size", "spread_bp", "imbalance", "valid", "last", "volume",
             "quote_time", "realtime", "error"]
     df = df.reindex(columns=cols)
     df.to_csv(path, mode="a", header=not os.path.exists(path), index=False)
