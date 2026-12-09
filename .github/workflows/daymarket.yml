@@ -1,0 +1,25 @@
+name: daymarket-candidates
+# 평일 09:05 / 09:30 / 09:50 KST (뉴욕 전날 19시대, 애프터 끝무렵). 앱이 10:03 KST에 읽어 토스 시세를 기록.
+on:
+  schedule: [ { cron: "5,30,50 0 * * 1-5" } ]
+  workflow_dispatch: {}
+permissions: { contents: write }
+concurrency: { group: daymarket, cancel-in-progress: false }
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q yfinance pandas
+      - run: python day_scan.py
+      - run: |
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          if git fetch -q origin daymarket; then git checkout -q -B daymarket FETCH_HEAD; else git checkout -q --orphan daymarket; git rm -rqf --cached .; fi
+          mkdir -p candidates
+          cp out/daymarket.json daymarket.json; cp out/candidates/*.json candidates/
+          git add -f daymarket.json candidates
+          git commit -qm "후보 $(date -u +%F_%H%M)" || exit 0
+          for i in 1 2 3; do git push -q origin daymarket && break; sleep 5; git fetch -q origin daymarket && git rebase -q FETCH_HEAD; done
