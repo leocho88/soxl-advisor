@@ -125,7 +125,7 @@ th{color:var(--g5);font-weight:500}th:first-child,td:first-child{text-align:left
   <section class="card" id="mine">
     <h2 class="h">내 계좌로 보면</h2>
     <div class="form">
-      <label>운용 자금<span><input id="iCap" inputmode="numeric" placeholder="1000"> 만원</span></label>
+      <label>운용 자금<span>$ <input id="iCap" inputmode="numeric" placeholder="7500"></span></label>
       <label>한 번에 넣을 비중<span><input id="iPct" inputmode="numeric" placeholder="20"> %</span></label>
       <label>지금 들고 있는 종목<span><select id="iTk"><option value="">없음</option><option>SOXL</option><option>SOXS</option></select></span></label>
       <label class="hv">보유 수량<span><input id="iQty" inputmode="decimal" placeholder="0"> 주</span></label>
@@ -161,7 +161,7 @@ th{color:var(--g5);font-weight:500}th:first-child,td:first-child{text-align:left
       <p>20:30 방식은 저녁 7시 40분쯤 SOXX(반도체 지수 ETF) 프리마켓 등락을 한 번 더 반영해요. 2025년부터 시험한 결과 적중률이 54%에서 58% 정도로 올랐어요. 그래서 저녁 계산 전의 신호는 잠정이에요.</p>
       <p>FOMC 금리 발표 날은 쉬어가요. 2017년 이후 이런 날의 적중률이 22~36%로 낮았어요. 물가(CPI) 발표나 엔비디아 실적 날은 '변동 큰 날'로만 표시해요.</p>
       <p>자가학습: 계산할 때마다 어제까지 확정된 결과를 모두 넣어 모델을 다시 학습해요. 매일의 추천은 실전 기록으로 저장해서, 시간이 지날수록 실제 성적이 쌓여요.</p>
-      <p>과거 날짜는 그날 알 수 있던 정보로만 다시 계산했어요. 손익은 200만원 기준이고 수수료·환전 비용 0.25%를 뺐어요.</p>
+      <p>과거 날짜는 그날 알 수 있던 정보로만 다시 계산했어요. 모든 금액은 SOXL·SOXS의 거래 통화인 미국 달러예요. 손익은 1회 $1,500 기준이고 수수료·체결 비용 0.25%를 뺐어요.</p>
       <p>들고 있는 종목을 다음 날까지 계속 들고 가거나, 손실 중에 물타기를 하는 6가지 방법도 2024년부터 실제 시간대 가격으로 시험했어요. 모두 매일 정리하는 것보다 손실과 낙폭이 컸어요.</p>
       <p>손절 규칙도 시험해 봤지만, 3~5% 손절은 오히려 손해였어요. 쓴다면 큰 사고 대비용 10% 정도만 권해요.</p>
     </div></details>
@@ -180,7 +180,9 @@ let DATA=/*__DATA__*/null;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const K=p=>p==='SOXL'?'L':p==='SOXS'?'S':'N';
-const won=v=>v==null?'-':(v>0?'+':'')+Number(v).toFixed(0)+'만원';
+const usd=v=>v==null?'-':(v>0?'+':v<0?'−':'')+'$'+Math.abs(Math.round(v)).toLocaleString('en-US');
+const usd0=v=>'$'+Math.round(v).toLocaleString('en-US');
+const won=usd;
 const pc=v=>v==null?'-':(v>0?'+':'')+v.toFixed(1)+'%';
 const DOW='일월화수목금토';
 const dt=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
@@ -211,7 +213,7 @@ const ckKey=()=>'sx-ck-'+mode+'-'+last().date;
 const ckGet=()=>{try{return JSON.parse(localStorage.getItem(ckKey())||'[]')}catch(e){return []}};
 function order(){
   const t=last(),q=DATA.quote||{},pre=mode==='pre',ds=M().days,prev=ds[ds.length-2];
-  const cap=parseFloat($('iCap').value)||0,amt=cap?cap*(Math.min(100,parseFloat($('iPct').value)||20))/100*1e4:DATA.stake;
+  const cap=parseFloat($('iCap').value)||0,amt=cap?cap*(Math.min(100,parseFloat($('iPct').value)||20))/100:DATA.stake;
   let h='';
   // 1) 아직 안 판 어제 포지션 (20:30 방식)
   if(pre&&prev&&prev.pick!=='관망'&&prev.pnl==null&&q[prev.pick]){
@@ -221,16 +223,16 @@ function order(){
   }
   // 2) 오늘 밤 매수
   const x=q[t.pick];
-  if(t.pick!=='관망'&&x&&q.krw){
-    const lim=x.price*1.005,qty=Math.floor(amt/(lim*q.krw));
+  if(t.pick!=='관망'&&x){
+    const lim=x.price*1.005,qty=Math.floor(amt/lim);
     h+=`<h2 class="h">${pre?'오늘 20:30에 사세요':'정규장 시작 직후 사세요'}</h2>
      <div class="px"><div><div class="t">${t.pick} 매수 지정가</div><div class="pv num ${K(t.pick)==='L'?'up':'dn'}">$${lim.toFixed(2)} <small>이하</small></div></div><div style="text-align:right"><div class="t">수량</div><div class="pv num">${qty}주</div></div></div>
      <ul class="rows"><li><span>기준</span><span class="num">현재가 $${x.price.toFixed(2)} +0.5%</span></li>
      <li><span>매도</span><span>${pre?'내일 08:00 · 현재가 −0.5%':'마감 직전 · 현재가 −0.5%'}</span></li>
-     <li><span>금액</span><span class="num">${Math.round(amt/1e4)}만원</span></li></ul>
+     <li><span>금액</span><span class="num">${usd0(amt)}</span></li></ul>
      <p class="small" style="margin:6px 0 0">${esc(x.time)} 가격 기준이에요. 주문할 때 현재가가 다르면 그 가격 +0.5%까지만 사세요.${pre?' 매도 지정가는 매일 07:40쯤 이 화면에서 다시 계산돼요.':''}</p>${tKeys()&&qty>0?`<button class="btn pri" data-to="${t.pick}|BUY|${lim.toFixed(2)}|${qty}">토스로 매수 주문</button>`:''}`;
   }
-  if(t.pick!=='관망'&&x&&q.krw){
+  if(t.pick!=='관망'&&x){
     const ws=M().days.filter(d=>d.pnl!=null&&d.pick!=='관망').map(d=>d.pick==='SOXL'?d.lret:d.sret).filter(v=>v!=null);
     const worst=ws.length?Math.min(...ws.slice(-500)):null;
     const ck=CK.map((c,i)=>`<label class="ck"><input type="checkbox" data-ck="${i}" ${ckGet()[i]?'checked':''}> ${c}</label>`).join('');
@@ -252,7 +254,7 @@ function toss(){
   const lg=(s.log||[]).slice(0,8).map(x=>`<li><span class="num">${esc(x.t)}</span><span style="text-align:right">${esc(x.m)}</span></li>`).join('');
   el.innerHTML=`<div class="calh"><h2 class="h">토스증권</h2>${s.keys?`<span class="badge">계좌 ${esc(s.acct||'')}</span>`:''}</div>
    ${s.keys?'':'<p class="small" style="margin:6px 0 4px">키를 넣으면 잔고를 불러오고, 버튼 한 번으로 주문하고, 자동매매를 켤 수 있어요. 키는 이 폰에만 암호화돼 저장돼요.</p><button class="btn pri" data-tb="setup">토스증권 연결하기</button>'}
-   <ul class="rows"><li><span>자동매매</span><span class="${a.on&&!a.dry?'up':''}"><b>${st}</b>${a.on?` · 1회 ${a.amt}만원${a.strong?' · ★만':''}`:''}</span></li>
+   <ul class="rows"><li><span>자동매매</span><span class="${a.on&&!a.dry?'up':''}"><b>${st}</b>${a.on?` · 1회 $${a.amt}${a.strong?' · ★만':''}`:''}</span></li>
    ${a.on&&s.next?`<li><span>다음 매수 점검</span><span class="num">${esc(s.next)}</span></li>`:''}
    ${a.on&&a.dry?`<li><span>모의 매매</span><span class="num">${s.dryDone||0}/${s.dryNeeded||10}번 · ${(s.dryDone||0)>=(s.dryNeeded||10)?'실제 주문 가능':'다 채우면 실제 주문 가능'}</span></li>`:''}
    <li><span>저녁 신호 알림</span><span><button class="mini" data-tb="notifyToggle">${s.notify?'켜짐':'꺼짐'}</button></span></li>
@@ -280,8 +282,11 @@ window.tossEvt=(k,o)=>{
   toss();order();
 };
 const F=['iCap','iPct','iTk','iQty','iAvg'];
-function loadForm(){try{const v=JSON.parse(localStorage.getItem('sx-pos')||'{}');F.forEach(k=>{if(v[k]!=null)$(k).value=v[k]})}catch(e){}}
-function saveForm(){try{localStorage.setItem('sx-pos',JSON.stringify(Object.fromEntries(F.map(k=>[k,$(k).value]))))}catch(e){}}
+function loadForm(){try{const v=JSON.parse(localStorage.getItem('sx-pos')||'{}');
+  // 12/9: 운용 자금을 만원 → 달러로 바꿈. 예전 값은 한 번만 환산
+  if(v.cur!=='USD'&&v.iCap){const k=parseFloat(v.iCap);if(k>0)v.iCap=String(Math.round(k*1e4/((DATA.quote||{}).krw||1350)/10)*10)}
+  F.forEach(k=>{if(v[k]!=null)$(k).value=v[k]});if(v.cur!=='USD')saveForm()}catch(e){}}
+function saveForm(){try{localStorage.setItem('sx-pos',JSON.stringify({...Object.fromEntries(F.map(k=>[k,$(k).value])),cur:'USD'}))}catch(e){}}
 function advise(){
   const t=last(),q=DATA.quote||{},pre=mode==='pre';
   const cap=Math.max(0,parseFloat($('iCap').value)||0),pct=Math.min(100,Math.max(1,parseFloat($('iPct').value)||20));
@@ -289,31 +294,31 @@ function advise(){
   document.querySelectorAll('.hv').forEach(e=>e.style.display=tk?'':'none');
   if(tk&&!qty)tk='';
   if(!cap&&!tk){$('advice').innerHTML='<p class="small" style="margin:14px 0 0">운용 자금을 넣으면 오늘 얼마를 넣을지, 들고 있는 종목을 어떻게 할지 알려드려요.</p>';return}
-  const target=cap?cap*pct/100:DATA.stake/1e4,fx=q.krw||0;
-  const px=tk&&q[tk]?q[tk].price:0,val=px&&fx?qty*px*fx/1e4:0,pl=avg&&px?(px/avg-1)*100:null;
-  const worst=Math.min(...M().days.filter(x=>x.pnl!=null&&x.pick!=='관망').map(x=>x.pnl/ (DATA.stake/1e4)));
+  const target=cap?cap*pct/100:DATA.stake;
+  const px=tk&&q[tk]?q[tk].price:0,val=px?qty*px:0,pl=avg&&px?(px/avg-1)*100:null;
+  const worst=Math.min(...M().days.filter(x=>x.pnl!=null&&x.pick!=='관망').map(x=>x.pnl/DATA.stake));
   const buyT=pre?'오늘 20:30':'오늘 정규장 시작 직후',sellT=pre?'내일 08:00':'정규장 마감 직전';
-  const sh=(won,tkr)=>q[tkr]&&fx?` (약 ${Math.floor(won*1e4/(q[tkr].price*fx))}주)`:'';
+  const sh=(amt,tkr)=>q[tkr]?` (약 ${Math.floor(amt/q[tkr].price)}주)`:'';
   let v,c,steps=[];
   if(!tk){
     if(t.pick==='관망'){v='오늘은 쉬어가요';c='';steps=['매수하지 않아요']}
-    else{v=`${t.pick} ${Math.round(target)}만원 새로 매수`;c=K(t.pick);steps=[`${buyT}에 ${Math.round(target)}만원${sh(target,t.pick)} 지정가 매수`,`${sellT}에 전부 매도`]}
+    else{v=`${t.pick} ${usd0(target)} 새로 매수`;c=K(t.pick);steps=[`${buyT}에 ${usd0(target)}${sh(target,t.pick)} 지정가 매수`,`${sellT}에 전부 매도`]}
   }else{
-    const now=`지금 ${tk} ${qty}주${val?`, 약 ${Math.round(val)}만원`:''}${pl!=null?`, 수익률 ${pl>0?'+':''}${pl.toFixed(1)}%`:''}`;
+    const now=`지금 ${tk} ${qty}주${val?`, 약 ${usd0(val)}`:''}${pl!=null?`, 수익률 ${pl>0?'+':''}${pl.toFixed(1)}%`:''}`;
     if(t.pick===tk){
       const gap=target-val;
       if(!val||Math.abs(gap)<target*0.15){v='그대로 홀드';c=K(tk);steps=[now,`오늘 밤 신호도 ${J(tk,'이라서','라서')} 그대로 들고 가요`,`${sellT}에 전부 매도`]}
-      else if(gap>0){v=`${Math.round(gap)}만원만 추가`;c=K(tk);steps=[now,`신호가 같아서 목표 금액 ${Math.round(target)}만원까지만 채워요${sh(gap,tk)}`,`손실을 메우려는 물타기는 아니에요. 목표 금액을 넘기지 마세요`,`${sellT}에 전부 매도`]}
-      else{v=`${Math.round(-gap)}만원어치 줄이기`;c=K(tk);steps=[now,`목표 금액 ${Math.round(target)}만원보다 많아요${sh(-gap,tk)} 매도`,`${sellT}에 남은 수량도 전부 매도`]}
+      else if(gap>0){v=`${usd0(gap)}만 추가`;c=K(tk);steps=[now,`신호가 같아서 목표 금액 ${usd0(target)}까지만 채워요${sh(gap,tk)}`,`손실을 메우려는 물타기는 아니에요. 목표 금액을 넘기지 마세요`,`${sellT}에 전부 매도`]}
+      else{v=`${usd0(-gap)}어치 줄이기`;c=K(tk);steps=[now,`목표 금액 ${usd0(target)}보다 많아요${sh(-gap,tk)} 매도`,`${sellT}에 남은 수량도 전부 매도`]}
     }else{
       v=t.pick==='관망'?'전부 정리':`정리 후 ${J(t.pick,'로','로')} 갈아타기`;c=t.pick==='관망'?'':K(t.pick);
       steps=[now,`오늘 밤 신호가 ${J(t.pick,'이라서','라서')} ${J(tk,'은','는')} ${buyT}까지 전부 매도`];
-      if(t.pick!=='관망')steps.push(`같은 시각 ${t.pick} ${Math.round(target)}만원${sh(target,t.pick)} 매수, ${sellT}에 매도`);
+      if(t.pick!=='관망')steps.push(`같은 시각 ${t.pick} ${usd0(target)}${sh(target,t.pick)} 매수, ${sellT}에 매도`);
       if(pl!=null&&pl<0)steps.push('손실 중이라도 물타기는 하지 않아요. 백테스트에서 낙폭만 커졌어요');
     }
   }
   $('advice').innerHTML=`<div class="act"><p class="v ${c==='L'?'up':c==='S'?'dn':''}">${esc(v)}</p><ol>${steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>
-   ${target&&isFinite(worst)?`<p class="small" style="margin:10px 0 0">${Math.round(target)}만원이면 최근 2년 가장 나빴던 하루 기준 ${Math.round(target*worst)}만원까지 잃을 수 있어요.</p>`:''}</div>`;
+   ${target&&isFinite(worst)?`<p class="small" style="margin:10px 0 0">${usd0(target)}이면 최근 2년 가장 나빴던 하루 기준 ${usd(target*worst)}까지 잃을 수 있어요.</p>`:''}</div>`;
 }
 
 // ---------- 실전 예측 기록 ----------
@@ -321,7 +326,7 @@ function liveStats(){
   const L=(M().live||[]),byD=Object.fromEntries(M().days.map(x=>[x.date,x]));
   let n=0,w=0,p=0,done=0;const hits=[];
   [...L].sort((a,b)=>a.session<b.session?-1:1).forEach(r=>{const d=byD[r.session];if(!d||d.lret==null)return;done++;if(r.pick==='관망')return;
-    const ret=r.pick==='SOXL'?d.lret:d.sret;n++;if(ret>0)w++;hits.push(ret>0);p+=(ret/100-DATA.cost)*DATA.stake/1e4});
+    const ret=r.pick==='SOXL'?d.lret:d.sret;n++;if(ret>0)w++;hits.push(ret>0);p+=(ret/100-DATA.cost)*DATA.stake});
   const last=hits.slice(-20),rh=last.length?Math.round(last.filter(Boolean).length/last.length*100):null;
   // 기준: 10회 이상 쌓였을 때 50% 미만이면 경고, 55% 미만이면 주의
   const warn=last.length>=10&&rh<50?'bad':last.length>=10&&rh<55?'low':'';
@@ -339,10 +344,9 @@ const JK='sx-journal';
 const jClean=x=>({id:String(x.id).slice(0,20),mode:x.mode==='reg'?'reg':'pre',date:/^\d{4}-\d{2}-\d{2}$/.test(x.date)?x.date:'2000-01-01',tk:x.tk==='SOXS'?'SOXS':'SOXL',buy:+x.buy||0,sell:+x.sell||null,qty:+x.qty||0,memo:String(x.memo||'').slice(0,200)});
 const jLoad=()=>{try{return JSON.parse(localStorage.getItem(JK)||'[]').map(jClean)}catch(e){return []}};
 const jSave=a=>{try{localStorage.setItem(JK,JSON.stringify(a))}catch(e){toast('저장할 수 없어요')}};
-const fx=()=>(DATA.quote||{}).krw||1300;
 function jCalc(e){
   const d=(DATA.modes[e.mode]||M()).days.find(x=>x.date===e.date);
-  const pnl=e.sell?(e.sell-e.buy)*e.qty*fx()/1e4:null;
+  const pnl=e.sell?(e.sell-e.buy)*e.qty:null;
   const R=[];let tag='off',tagT='관망일 매매';
   if(!d){tagT='추천 기록 없음';R.push('그날 추천 기록이 없어요. 2년보다 오래됐거나 휴장일이에요')}
   else if(d.pick==='관망'){R.push(`그날 추천은 <b>관망</b>이었어요. 쉬어가는 날 매매했어요`);}
@@ -360,7 +364,7 @@ function jCalc(e){
   if(d&&d.bp&&d.pick===e.tk){
     const bs=(e.buy/d.bp-1)*100;R.push(`매수가 $${e.buy} · 기준 $${d.bp} 대비 <b>${bs>0?'+':''}${bs.toFixed(2)}%</b>${bs>0.5?' (비싸게 샀어요)':''}`);
     if(e.sell&&d.sp){const ss=(e.sell/d.sp-1)*100;slip=bs-ss;R.push(`매도가 $${e.sell} · 기준 $${d.sp} 대비 <b>${ss>0?'+':''}${ss.toFixed(2)}%</b>${ss<-0.5?' (싸게 팔았어요)':''}`);
-      const diff=-slip/100*e.buy*e.qty*fx()/1e4;if(Math.abs(diff)>=1)R.push(`체결가 차이로 ${won(diff)} ${diff>0?'더 벌었어요':'덜 벌었어요'}`)}
+      const diff=-slip/100*e.buy*e.qty;if(Math.abs(diff)>=1)R.push(`체결가 차이로 ${won(diff)} ${diff>0?'더 벌었어요':'덜 벌었어요'}`)}
   }
   if(!e.sell)R.push('아직 매도가를 넣지 않았어요');
   if(e.memo)R.push('메모: '+esc(e.memo));
@@ -392,7 +396,7 @@ function jForm(e){
   $('jFill').onclick=()=>{const d=M().days.find(x=>x.date===$('jd').value);
     if(!d||d.pick==='관망'){toast(d?'그날 추천은 관망이었어요':'그날 추천 기록이 없어요');return}
     $('jt').value=d.pick;if(d.bp)$('jb').value=d.bp;if(d.sp)$('js').value=d.sp;
-    if(!$('jq').value&&d.bp){const cap=parseFloat($('iCap').value)||0,amt=cap?cap*(parseFloat($('iPct').value)||20)/100:DATA.stake/1e4;$('jq').value=Math.floor(amt*1e4/(d.bp*fx()))}};
+    if(!$('jq').value&&d.bp){const cap=parseFloat($('iCap').value)||0,amt=cap?cap*(parseFloat($('iPct').value)||20)/100:DATA.stake;$('jq').value=Math.floor(amt/d.bp)}};
   $('jOk').onclick=()=>{const n={id:e?e.id:String(Date.now()),mode,date:$('jd').value,tk:$('jt').value,buy:parseFloat($('jb').value),sell:parseFloat($('js').value)||null,qty:parseFloat($('jq').value),memo:$('jm').value.trim().slice(0,200)};
     if(!n.date||!(n.buy>0)||!(n.qty>0)){toast('날짜, 매수가, 수량을 넣어 주세요');return}
     const a=jLoad().filter(x=>x.id!==n.id);a.push(n);jSave(a);hide();journal();toast('저장했어요')};
@@ -430,11 +434,11 @@ function cal(){
     const k=`${ym}-${String(d).padStart(2,'0')}`,x=map[k];
     if(!x){h+=`<div class="dy e"><span class="n">${d}</span></div>`;continue}
     const sym=x.pick==='관망'?'쉼':x.pick;
-    const pn=x.pnl==null?'<span class="n">대기</span>':x.pick==='관망'?'<span class="n">-</span>':`<span class="p num ${x.pnl>0?'up':'dn'}">${x.pnl>0?'+':''}${x.pnl.toFixed(0)}</span>`;
+    const pn=x.pnl==null?'<span class="n">대기</span>':x.pick==='관망'?'<span class="n">-</span>':`<span class="p num ${x.pnl>0?'up':'dn'}">${x.pnl>0?'+':x.pnl<0?'−':''}${Math.abs(Math.round(x.pnl))}</span>`;
     h+=`<button class="dy${k===td?' today':''}" data-k="${k}" aria-label="${kd(k)} ${x.pick}"><span class="n">${d}</span><span class="k ${K(x.pick)}">${sym}</span>${pn}</button>`}
   $('cal').innerHTML=h;
   const tr=rows.filter(x=>x.pnl!=null&&x.pick!=='관망'),w=tr.filter(x=>x.hit).length,sum=tr.reduce((a,x)=>a+x.pnl,0);
-  $('msum').innerHTML=tr.length?`이번 달 ${tr.length}번 매수, ${w}번 맞힘 · <b class="${sum>0?'up':'dn'}">${won(sum)}</b> <span style="color:var(--g5)">(칸의 숫자는 만원)</span>`:'이번 달 매수 기록이 없어요';
+  $('msum').innerHTML=tr.length?`이번 달 ${tr.length}번 매수, ${w}번 맞힘 · <b class="${sum>0?'up':'dn'}">${won(sum)}</b> <span style="color:var(--g5)">(칸의 숫자는 달러)</span>`:'이번 달 매수 기록이 없어요';
 }
 function sheet(k){
   const x=M().days.find(d=>d.date===k);if(!x)return;
@@ -453,7 +457,7 @@ function openSheet(){$('dim').classList.add('on');$('sheet').classList.add('on')
 const hide=()=>{$('dim').classList.remove('on');$('sheet').classList.remove('on');document.body.style.overflow=''};
 function eq(){
   const s=$('eq'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
-  let a=0,b=0;const pts=M().days.filter(x=>x.pnl!=null).map(x=>{a+=x.pnl;b+=((x.lret||0)/100-DATA.cost)*DATA.stake/1e4;return [x.date,a,b]});
+  let a=0,b=0;const pts=M().days.filter(x=>x.pnl!=null).map(x=>{a+=x.pnl;b+=((x.lret||0)/100-DATA.cost)*DATA.stake;return [x.date,a,b]});
   if(pts.length<2){s.innerHTML='';return}
   const v=pts.flatMap(p=>[p[1],p[2]]),lo=Math.min(0,...v),hi=Math.max(0,...v),X=i=>4+i/(pts.length-1)*(W-8),Y=q=>8+(hi-q)/(hi-lo||1)*(H-30);
   const L=k=>pts.map((p,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(p[k]).toFixed(1)).join('');

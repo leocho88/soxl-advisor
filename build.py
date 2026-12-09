@@ -313,7 +313,7 @@ def main():
             pnl = hit = None
             if not pd.isna(rl):
                 r = rl if s > 0 else rs if s < 0 else 0.0
-                pnl = round((r - (E.COST if s else 0)) * E.STAKE / 1e4, 1)
+                pnl = round((r - (E.COST if s else 0)) * E.STAKE, 1)   # 달러
                 hit = bool(np.sign(rl) == s) if s else None
             days.append({"date": d.strftime("%Y-%m-%d"), "pick": pick, "prob": round(float(prob[d]), 3),
                          "pnl": pnl, "hit": hit, "src": src,

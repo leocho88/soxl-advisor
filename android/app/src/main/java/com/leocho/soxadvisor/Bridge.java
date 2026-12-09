@@ -221,9 +221,9 @@ final class Bridge {
             Switch on = sw(l, "자동매매 켜기 (20:30 방식)", p.getBoolean("on", false));
             Switch dry = sw(l, "모의 실행 (실제 주문 없이 알림만)", p.getBoolean("dry", true));
             Switch strong = sw(l, "강한 신호(★)일 때만 사기", p.getBoolean("strong", false));
-            EditText amt = field(l, "1회 매수 금액 (만원, 최대)", String.valueOf(p.getInt("amt", 100)), InputType.TYPE_CLASS_NUMBER);
+            EditText amt = field(l, "1회 매수 금액 (달러, 최대)", String.valueOf(Auto.amtUsd(act)), InputType.TYPE_CLASS_NUMBER);
             EditText mst = field(l, "연속 손실 몇 번이면 자동 중단", String.valueOf(p.getInt("maxStreak", 5)), InputType.TYPE_CLASS_NUMBER);
-            EditText mls = field(l, "한 번 손실이 몇 만원 넘으면 자동 중단", String.valueOf(p.getInt("maxLoss", 30)), InputType.TYPE_CLASS_NUMBER);
+            EditText mls = field(l, "한 번 손실이 몇 달러 넘으면 자동 중단", String.valueOf(Auto.maxLossUsd(act)), InputType.TYPE_CLASS_NUMBER);
             int dd = p.getInt("dryDone", 0);
             note(l, dd >= Auto.DRY_NEEDED ? "모의 매매 " + dd + "번 완료 · 실제 주문을 켤 수 있어요"
                     : "실제 주문은 모의 매매를 " + Auto.DRY_NEEDED + "번 끝까지 마친 뒤 켤 수 있어요 (지금 " + dd + "번)");
@@ -233,10 +233,10 @@ final class Bridge {
                     .setPositiveButton("저장", (d, w) -> {
                         int a;
                         try { a = Integer.parseInt(amt.getText().toString().trim()); } catch (Exception e) { a = -1; }
-                        if (a < 1 || a > 100000) { emit("auto", ok(false, "금액은 1만원 이상으로 넣어 주세요")); return; }
+                        if (a < 10 || a > 1000000) { emit("auto", ok(false, "금액은 $10 이상으로 넣어 주세요")); return; }
                         int ms, ml;
                         try { ms = Integer.parseInt(mst.getText().toString().trim()); ml = Integer.parseInt(mls.getText().toString().trim()); } catch (Exception e) { ms = -1; ml = -1; }
-                        if (ms < 1 || ms > 20 || ml < 1) { emit("auto", ok(false, "중단 기준을 확인해 주세요 (연속 손실 1~20번, 손실 1만원 이상)")); return; }
+                        if (ms < 1 || ms > 20 || ml < 1) { emit("auto", ok(false, "중단 기준을 확인해 주세요 (연속 손실 1~20번, 손실 $1 이상)")); return; }
                         boolean wantLive = on.isChecked() && !dry.isChecked();
                         if (wantLive && p.getInt("dryDone", 0) < Auto.DRY_NEEDED) { emit("auto", ok(false, "모의 매매를 " + Auto.DRY_NEEDED + "번 마친 뒤 실제 주문을 켤 수 있어요 (지금 " + p.getInt("dryDone", 0) + "번)")); return; }
                         int fms = ms, fml = ml;
@@ -244,16 +244,16 @@ final class Bridge {
                         int fa = a;
                         Runnable save = () -> {
                             p.edit().putBoolean("on", on.isChecked()).putBoolean("dry", dry.isChecked())
-                                    .putBoolean("strong", strong.isChecked()).putInt("amt", fa)
-                                    .putInt("maxStreak", fms).putInt("maxLoss", fml).putInt("streak", 0).apply();
+                                    .putBoolean("strong", strong.isChecked()).putInt("amtUsd", fa)
+                                    .putInt("maxStreak", fms).putInt("maxLossUsd", fml).putInt("streak", 0).apply();
                             Auto.schedule(act);
-                            Auto.log(act, on.isChecked() ? "자동매매 켬 (" + (dry.isChecked() ? "모의" : "실제 주문") + ", 1회 " + fa + "만원)" : "자동매매 끔");
+                            Auto.log(act, on.isChecked() ? "자동매매 켬 (" + (dry.isChecked() ? "모의" : "실제 주문") + ", 1회 $" + fa + ")" : "자동매매 끔");
                             if (on.isChecked()) askPermissions();
                             emit("auto", ok(true, on.isChecked() ? (dry.isChecked() ? "모의 자동매매를 켰어요" : "실제 자동매매를 켰어요") : "자동매매를 껐어요"));
                         };
                         if (wantLive && (p.getBoolean("dry", true) || !p.getBoolean("on", false))) {
                             new AlertDialog.Builder(act).setTitle("실제 주문을 켤까요?")
-                                    .setMessage("매일 밤 최대 " + fa + "만원어치를 토스증권 계좌 " + Sec.get(act, "acctMask") + "로 자동 주문해요. 손실이 날 수 있고, 이 신호의 과거 적중률은 50%대예요. 언제든 여기서 끌 수 있어요.")
+                                    .setMessage("매일 밤 최대 $" + fa + "어치를 토스증권 계좌 " + Sec.get(act, "acctMask") + "로 자동 주문해요. 손실이 날 수 있고, 이 신호의 과거 적중률은 50%대예요. 언제든 여기서 끌 수 있어요.")
                                     .setNegativeButton("취소", null)
                                     .setPositiveButton("실제 주문 켜기", (d2, w2) -> save.run()).show();
                         } else save.run();

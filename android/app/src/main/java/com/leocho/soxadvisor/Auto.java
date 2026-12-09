@@ -40,10 +40,22 @@ final class Auto {
         try {
             o.put("on", p.getBoolean("on", false));
             o.put("dry", p.getBoolean("dry", true));
-            o.put("amt", p.getInt("amt", 100));          // 만원, 1회 최대
+            o.put("amt", amtUsd(c));                     // 달러, 1회 최대
             o.put("strong", p.getBoolean("strong", false));
         } catch (Exception ignored) {}
         return o;
+    }
+
+    /** 12/9부터 모든 금액은 달러. 예전 만원 설정은 한 번만 환산 */
+    static int amtUsd(Context c) {
+        SharedPreferences p = sp(c);
+        if (!p.contains("amtUsd")) p.edit().putInt("amtUsd", p.contains("amt") ? Math.max(10, Math.round(p.getInt("amt", 100) * 1e4f / 1350 / 10) * 10) : 750).apply();
+        return p.getInt("amtUsd", 750);
+    }
+    static int maxLossUsd(Context c) {
+        SharedPreferences p = sp(c);
+        if (!p.contains("maxLossUsd")) p.edit().putInt("maxLossUsd", p.contains("maxLoss") ? Math.max(10, Math.round(p.getInt("maxLoss", 30) * 1e4f / 1350 / 10) * 10) : 200).apply();
+        return p.getInt("maxLossUsd", 200);
     }
 
     // ---------- 기록 ----------
@@ -215,21 +227,20 @@ final class Auto {
         }
         boolean keys = Sec.hasKeys(c);
         Toss api = new Toss(c);
-        double last, fx;
-        if (keys) { last = api.lastPrice(sym); try { fx = api.usdKrw(); } catch (Exception e) { fx = d.getJSONObject("quote").getDouble("krw"); } }
+        double last;
+        if (keys) last = api.lastPrice(sym);
         else {
             if (!dry) throw new Toss.Err("no-keys", "토스증권 키가 없어요");
             last = d.getJSONObject("quote").getJSONObject(sym).getDouble("price");
-            fx = d.getJSONObject("quote").getDouble("krw");
         }
         double lim = Math.round(last * 1.005 * 100) / 100.0;
-        int amt = p.getInt("amt", 100);
-        long qty = (long) Math.floor(amt * 1e4 / (lim * fx));
+        int amt = amtUsd(c);
+        long qty = (long) Math.floor(amt / lim);
         String prob = Math.round(t.optDouble("prob") * 100) + "%";
-        if (qty < 1) { say(c, tag + sym + " 1주 가격이 설정 금액 " + amt + "만원보다 커서 못 사요"); return; }
-        String desc = sym + " " + qty + "주 $" + Toss.px(lim) + " 이하 (약 " + Math.round(qty * lim * fx / 1e4) + "만원, SOXL 상승확률 " + prob + ")";
+        if (qty < 1) { say(c, tag + sym + " 1주 가격이 설정 금액 $" + amt + "보다 커서 못 사요"); return; }
+        String desc = sym + " " + qty + "주 $" + Toss.px(lim) + " 이하 (약 $" + Math.round(qty * lim) + ", SOXL 상승확률 " + prob + ")";
         JSONObject np = new JSONObject();
-        np.put("session", session); np.put("sym", sym); np.put("qty", qty); np.put("lim", lim); np.put("dry", dry); np.put("fx", fx);
+        np.put("session", session); np.put("sym", sym); np.put("qty", qty); np.put("lim", lim); np.put("dry", dry);
         if (dry) {
             np.put("buy", last);
             if (!force) savePos(c, np);
@@ -326,18 +337,18 @@ final class Auto {
         tr.put("buy", bAvg); tr.put("sell", Math.round(sAvg * 100) / 100.0); tr.put("dry", false);
         addTrade(c, tr);
         say(c, String.format(Locale.US, "정리 완료: %s %.0f주 $%.2f → $%.2f (%+.2f%%). 매매일지에 기록돼요", sym, tq, bAvg, sAvg, (sAvg / bAvg - 1) * 100));
-        guard(c, (sAvg - bAvg) * tq * p.optDouble("fx", 1350));
+        guard(c, (sAvg - bAvg) * tq);
     }
 
     // ---------- 보호장치 ----------
     /** 실제 매매 한 번이 끝날 때마다: 연속 손실 횟수·1회 손실 한도를 넘으면 자동매매를 끔 */
-    static void guard(Context c, double pnlWon) {
+    static void guard(Context c, double pnl) {
         SharedPreferences p = sp(c);
-        int streak = pnlWon < 0 ? p.getInt("streak", 0) + 1 : 0;
+        int streak = pnl < 0 ? p.getInt("streak", 0) + 1 : 0;
         p.edit().putInt("streak", streak).apply();
-        int maxStreak = p.getInt("maxStreak", 5), maxLoss = p.getInt("maxLoss", 30);
+        int maxStreak = p.getInt("maxStreak", 5), maxLoss = maxLossUsd(c);
         String why = null;
-        if (pnlWon < 0 && -pnlWon >= maxLoss * 1e4) why = String.format(Locale.US, "한 번에 %.0f만원을 잃어 손실 한도(%d만원)를 넘었어요", -pnlWon / 1e4, maxLoss);
+        if (pnl < 0 && -pnl >= maxLoss) why = String.format(Locale.US, "한 번에 $%.0f를 잃어 손실 한도($%d)를 넘었어요", -pnl, maxLoss);
         else if (streak >= maxStreak) why = streak + "번 연속 손실이에요";
         if (why != null) {
             p.edit().putBoolean("on", false).putInt("streak", 0).apply();

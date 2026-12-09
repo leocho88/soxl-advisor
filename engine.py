@@ -16,7 +16,7 @@ warnings.filterwarnings("ignore")
 import pandas as pd
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
-STAKE = 2_000_000          # 1회 매수 금액(원)
+STAKE = 1_500              # 1회 매수 금액(달러). 모든 손익은 SOXL·SOXS 거래 통화인 달러로 계산
 COST = 0.0025              # 왕복 비용(수수료+환전 스프레드+슬리피지) 가정 0.25%
 
 
@@ -267,8 +267,8 @@ def stats(F, sig, since=None, until=None):
     return {
         "거래일": int(t.sum()),
         "적중률": round(right.mean() * 100, 1),
-        "총손익(만원)": round(p.sum() / 1e4, 1),
-        "1회평균(만원)": round(p[t].mean() / 1e4, 2),
-        "최대낙폭(만원)": round(dd / 1e4, 1),
+        "총손익($)": round(p.sum(), 1),
+        "1회평균($)": round(p[t].mean(), 2),
+        "최대낙폭($)": round(dd, 1),
         "샤프": round(daily.mean() / daily.std() * np.sqrt(252), 2) if daily.std() > 0 else 0,
     }
