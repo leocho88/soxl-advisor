@@ -89,12 +89,12 @@ final class Auto {
     static String fmt(String f, long t) { SimpleDateFormat s = new SimpleDateFormat(f, Locale.US); s.setTimeZone(KST); return s.format(t); }
     static Calendar kst() { return Calendar.getInstance(KST, Locale.KOREA); }
 
-    private static final String[] KINDS = {"B", "S", "C1", "C2", "N"};
-    private static final int[][] AT = {{20, 31}, {8, 1}, {8, 30}, {8, 55}, {19, 52}};
+    private static final String[] KINDS = {"B", "S", "C1", "C2", "N", "D1", "D2", "D3"};
+    private static final int[][] AT = {{20, 31}, {8, 1}, {8, 30}, {8, 55}, {19, 52}, {10, 3}, {10, 30}, {13, 0}};
     static final int DRY_NEEDED = 10;   // 실제 주문을 켜려면 모의 매매를 이만큼 끝까지 마쳐야 함(약 2주)
 
     private static boolean dayOk(String k, int dow) {
-        if (k.equals("B") || k.equals("N")) return dow >= Calendar.MONDAY && dow <= Calendar.FRIDAY;
+        if (k.equals("B") || k.equals("N") || k.startsWith("D")) return dow >= Calendar.MONDAY && dow <= Calendar.FRIDAY;
         return dow >= Calendar.TUESDAY && dow <= Calendar.SATURDAY;
     }
 
@@ -126,9 +126,9 @@ final class Auto {
     /** 켜져 있으면 다음 알람 4개 예약, 꺼져 있으면 모두 취소 */
     static void schedule(Context c) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
-        boolean on = sp(c).getBoolean("on", false), nt = sp(c).getBoolean("notify", false);
+        boolean on = sp(c).getBoolean("on", false), nt = sp(c).getBoolean("notify", false), dl = sp(c).getBoolean("daylog", false);
         for (String k : KINDS) {
-            boolean want = k.equals("N") ? nt : on;
+            boolean want = k.equals("N") ? nt : k.startsWith("D") ? dl : on;
             if (want) setAlarm(c, k, nextTime(k)); else am.cancel(pi(c, k));
         }
         if (!nt) am.cancel(pi(c, "N2"));
@@ -185,6 +185,11 @@ final class Auto {
     static void run(Context c, String kind, boolean force) {
         try {
             if (kind.startsWith("N")) { signalNotify(c, kind); return; }
+            if (kind.startsWith("D")) {
+                if (!force && !sp(c).getBoolean("daylog", false)) return;
+                try { DayLog.record(c, kind); } catch (Exception e) { log(c, "주간거래 기록 실패: " + (e instanceof Toss.Err ? ((Toss.Err) e).friendly() : String.valueOf(e.getMessage()))); }
+                return;
+            }
             if (!force && !sp(c).getBoolean("on", false)) return;
             switch (kind) {
                 case "B": case "B2": buy(c, kind, force); break;

@@ -165,6 +165,16 @@ final class Toss {
         throw new Err("no-price", sym + " 현재가를 받지 못했어요");
     }
 
+    /** 시세 원본(여러 종목, 쉼표 구분). 응답 항목 그대로 돌려줌 — 주간거래 기록용 */
+    JSONArray pricesRaw(String csv) throws Exception {
+        Object r = call("GET", "/api/v1/prices?symbols=" + csv, null, false);
+        if (r instanceof JSONArray) return (JSONArray) r;
+        JSONObject o = (JSONObject) r;
+        JSONArray a = o.optJSONArray("items");
+        if (a != null) return a;
+        JSONArray one = new JSONArray(); one.put(o); return one;
+    }
+
     double usdKrw() throws Exception {
         Object r = call("GET", "/api/v1/exchange-rate", null, false);
         JSONObject o = r instanceof JSONArray ? ((JSONArray) r).getJSONObject(0) : (JSONObject) r;

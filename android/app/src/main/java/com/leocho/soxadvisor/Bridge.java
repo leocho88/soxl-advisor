@@ -102,6 +102,7 @@ final class Bridge {
             o.put("log", new JSONArray(p.getString("log", "[]")));
             o.put("trades", new JSONArray(p.getString("trades", "[]")));
             o.put("pos", Auto.pos(act));
+            o.put("daylog", DayLog.info(act));
         } catch (Exception ignored) {}
         return o.toString();
     }
@@ -301,5 +302,59 @@ final class Bridge {
             Auto.run(act, "B", true);
             emit("auto", ok(true, "점검을 마쳤어요. 아래 기록을 보세요"));
         }).start();
+    }
+
+    // ---------------- 주간거래 시세 기록 (주문 없음) ----------------
+    @JavascriptInterface
+    public void dayLogToggle() {
+        if (!allowed) return;
+        act.runOnUiThread(() -> {
+            SharedPreferences p = Auto.sp(act);
+            boolean on = p.getBoolean("daylog", false);
+            new AlertDialog.Builder(act).setTitle(on ? "주간거래 기록 끄기" : "주간거래 기록 켜기")
+                    .setMessage(on ? "주간거래 시세 기록을 멈출까요? 모은 기록은 남아 있어요."
+                            : "평일 10:03 · 10:30 · 13:00에 후보 종목 약 35개의 토스 시세를 이 폰에만 기록해요. 주문은 절대 내지 않아요.")
+                    .setNegativeButton("취소", null)
+                    .setPositiveButton(on ? "끄기" : "켜기", (d, w) -> {
+                        p.edit().putBoolean("daylog", !on).apply();
+                        Auto.schedule(act);
+                        if (!on) askPermissions();
+                        emit("daylog", ok(true, on ? "주간거래 기록을 껐어요" : "주간거래 기록을 켰어요"));
+                    }).show();
+        });
+    }
+
+    /** 지금 한 번 기록해 보기 (후보가 오늘 것일 때만 저장) */
+    @JavascriptInterface
+    public void dayLogNow() {
+        if (!allowed) return;
+        bg("daylog", () -> {
+            Auto.run(act, "DX", true);
+            emit("daylog", ok(true, "기록을 시도했어요. 아래 기록을 보세요"));
+        });
+    }
+
+    /** 모은 기록을 공유 창으로 내보내기 (메모·메일·카톡 나에게 등) */
+    @JavascriptInterface
+    public void dayLogShare() {
+        if (!allowed) return;
+        bg("daylog", () -> {
+            String all = DayLog.read(act);
+            SharedPreferences p = Auto.sp(act);
+            int from = Math.min(p.getInt("dlShared", 0), all.length());
+            if (from >= all.length()) from = 0;              // 다 보냈으면 처음부터 다시
+            int end = Math.min(all.length(), from + 300_000);
+            if (end < all.length()) { int nl = all.lastIndexOf('\n', end); if (nl > from) end = nl + 1; }
+            String txt = all.substring(from, end);
+            if (txt.isEmpty()) { emit("daylog", ok(false, "아직 기록이 없어요")); return; }
+            p.edit().putInt("dlShared", end).apply();
+            final boolean more = end < all.length();
+            if (more) emit("daylog", ok(true, "기록이 커서 나눠 보내요. 한 번 더 누르면 다음 부분이에요"));
+            act.runOnUiThread(() -> {
+                Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, txt)
+                        .putExtra(Intent.EXTRA_SUBJECT, "daylog.jsonl");
+                act.startActivity(Intent.createChooser(i, "주간거래 기록 내보내기"));
+            });
+        });
     }
 }

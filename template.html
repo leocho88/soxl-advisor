@@ -258,10 +258,12 @@ function toss(){
    ${a.on&&s.next?`<li><span>다음 매수 점검</span><span class="num">${esc(s.next)}</span></li>`:''}
    ${a.on&&a.dry?`<li><span>모의 매매</span><span class="num">${s.dryDone||0}/${s.dryNeeded||10}번 · ${(s.dryDone||0)>=(s.dryNeeded||10)?'실제 주문 가능':'다 채우면 실제 주문 가능'}</span></li>`:''}
    <li><span>저녁 신호 알림</span><span><button class="mini" data-tb="notifyToggle">${s.notify?'켜짐':'꺼짐'}</button></span></li>
+   ${TB.dayLogToggle?`<li><span>주간거래 시세 기록<br><span class="small">주문 없음 · 실험용</span></span><span><button class="mini" data-tb="dayLogToggle">${(s.daylog||{}).on?'켜짐':'꺼짐'}</button></span></li>
+   ${(s.daylog||{}).rows?`<li><span>모은 기록</span><span class="num">${s.daylog.days}일 · ${s.daylog.rows}줄 <button class="mini" data-tb="dayLogShare">내보내기</button></span></li>`:''}`:''}
       ${a.on&&!s.exact?'<li><span>시각</span><span>정확한 시각 권한이 없어 몇 분 늦을 수 있어요</span></li>':''}</ul>
    ${s.keys?'<button class="btn" data-tb="holdings">잔고 불러오기</button>':''}
    <button class="btn" data-tb="autoSettings">자동매매 설정</button>
-   <div style="display:flex;gap:8px;margin-top:12px"><button class="mini" data-tb="dryRun">지금 점검 (모의)</button>${s.keys?'<button class="mini" data-tb="forget">연결 해제</button>':''}</div>
+   <div style="display:flex;gap:8px;margin-top:12px"><button class="mini" data-tb="dryRun">지금 점검 (모의)</button>${TB.dayLogNow&&(s.daylog||{}).on&&s.keys?'<button class="mini" data-tb="dayLogNow">시세 지금 기록</button>':''}${s.keys?'<button class="mini" data-tb="forget">연결 해제</button>':''}</div>
    ${lg?`<details><summary>자동매매 기록</summary><ul class="rows">${lg}</ul></details>`:''}`;
   tSync(s);
 }
