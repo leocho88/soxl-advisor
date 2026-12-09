@@ -1,0 +1,23 @@
+name: seed-lab-intraday
+on: { workflow_dispatch: {} }
+permissions: { contents: write }
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q yfinance pandas
+      - run: |
+          git fetch -q --depth 1 origin seed-lab
+          git checkout FETCH_HEAD -- lab/daily.csv.gz
+          python experiments/seed_fetch2.py
+      - run: |
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git checkout --orphan seed-lab2
+          git rm -rqf --cached .
+          git add -f lab2
+          git commit -qm "seed lab intraday $(date -u +%F_%H%M)"
+          git push -f origin seed-lab2
