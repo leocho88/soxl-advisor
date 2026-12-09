@@ -1,0 +1,40 @@
+name: orderbook-collect
+# 매일 19:30~20:30 KST 호가·체결 흐름 기록 → orderbook 브랜치의 book/ 에 쌓음 (추천에는 아직 안 씀)
+on:
+  schedule:
+    - cron: "11 10 * * 1-5"   # 19:11 KST 시작해서 19:30까지 대기
+    - cron: "27 10 * * 1-5"   # 19:27 KST (예비: 앞 실행이 누락됐을 때)
+  workflow_dispatch:
+    inputs:
+      test: { description: "시험 실행(지금 2회만)", type: boolean, default: true }
+permissions:
+  contents: write
+concurrency:
+  group: orderbook
+  cancel-in-progress: false
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q yfinance pandas requests
+      - name: 저장 브랜치 준비
+        run: |
+          git config user.name "soxl-advisor-bot"; git config user.email "actions@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin orderbook >/dev/null; then
+            git fetch -q origin orderbook && git worktree add ob origin/orderbook && (cd ob && git checkout -q -B orderbook)
+          else
+            git worktree add --detach ob && (cd ob && git checkout -q --orphan orderbook && git rm -rq . && echo "# 호가·체결 기록 (매일 19:30~20:30 KST)" > README.md)
+          fi
+          mkdir -p ob/book && rm -rf book && ln -s "$PWD/ob/book" book
+      - name: 수집
+        run: python collect_book.py ${{ (github.event_name == 'workflow_dispatch' && inputs.test) && '--test' || '' }}
+      - name: 저장
+        run: |
+          cd ob && git add -A
+          git diff --cached --quiet && echo "새 기록 없음" && exit 0
+          git commit -qm "호가 기록 $(TZ=Asia/Seoul date '+%m/%d %H:%M')"
+          for i in 1 2 3; do git push -q origin orderbook && break; git pull -q --rebase origin orderbook || true; sleep 5; done
