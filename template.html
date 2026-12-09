@@ -424,8 +424,9 @@ function sheet(k){
   $('sbody').innerHTML=`<div class="date">${kd(x.date)}</div><h2 class="say" style="font-size:24px">${x.pick==='관망'?'쉬어간 날':`<b class="${K(x.pick)}">${x.pick}</b> 추천`} · ${res}</h2>
    <ul class="rows">${x.bp?`<li><span>매수가 ${mode==='pre'?'20:30':'시가'}</span><span class="num">$${x.bp.toFixed(2)}</span></li><li><span>매도가 ${mode==='pre'?'다음날 08:00':'종가'}</span><span class="num">${x.sp?'$'+x.sp.toFixed(2):'대기'}</span></li>`:''}<li><span>손익</span><span class="num ${x.pnl>0?'up':x.pnl<0?'dn':''}">${x.pnl==null?'-':won(x.pnl)}</span></li>
    <li><span>SOXL 그날</span><span class="num">${pc(x.lret)}</span></li><li><span>SOXS 그날</span><span class="num">${pc(x.sret)}</span></li>
-   <li><span>SOXL 오를 확률</span><span class="num">${(x.prob*100).toFixed(0)}%</span></li></ul>
-   ${r?`<h3 class="h" style="font-size:17px;margin:14px 0 0">판단 이유</h3><ul class="rows">${r}</ul>`:''}`;
+   <li><span>SOXL 오를 확률</span><span class="num">${(x.prob*100).toFixed(0)}%</span></li>
+   <li><span>기록</span><span>${x.live?'실전 추천 (그날 보여 준 그대로)':'과거 데이터로 다시 계산'}</span></li></ul>
+   ${r&&!x.live?`<h3 class="h" style="font-size:17px;margin:14px 0 0">판단 이유</h3><ul class="rows">${r}</ul>`:''}`;
   openSheet();
 }
 function openSheet(){$('dim').classList.add('on');$('sheet').classList.add('on');$('sheet').scrollTop=0;document.body.style.overflow='hidden';try{$('sheet').focus({preventScroll:true})}catch(e){}}
@@ -449,7 +450,7 @@ function yr(){
   Object.entries(M().yearly).forEach(([y,s])=>{if(s)h+=`<tr><td>${y}</td><td class="num">${s.trades}번</td><td class="num">${s.hit}%</td><td class="num ${s.pnl>0?'up':'dn'}">${won(s.pnl)}</td></tr>`});
   $('yr').innerHTML=h;
 }
-const RUNS=[[7,41],[19,37],[23,17]];
+const RUNS=[[7,41],[19,37],[23,11]];
 function nextRun(){const n=new Date(),k=new Date(n.toLocaleString('en-US',{timeZone:'Asia/Seoul'}));const m=k.getHours()*60+k.getMinutes();
   for(const [h,mi] of RUNS)if(h*60+mi>m)return `${h}:${String(mi).padStart(2,'0')}`;return '내일 07:41'}
 let tt;const toast=s=>{$('toast').textContent=s;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),2600)};

@@ -56,9 +56,45 @@ def target_session(now=None):
     d = now.normalize().tz_localize(None)
     if now.hour < 6:
         d -= pd.Timedelta(days=1)
-    while d.dayofweek >= 5:
+    while d.dayofweek >= 5 or d in us_holidays(d.year):
         d += pd.Timedelta(days=1)
     return d
+
+
+def _nth_weekday(y, m, wd, n):
+    """n번째(음수면 뒤에서) 요일 wd(월=0)."""
+    if n > 0:
+        d = pd.Timestamp(y, m, 1)
+        d += pd.Timedelta(days=(wd - d.dayofweek) % 7)
+        return d + pd.Timedelta(weeks=n - 1)
+    d = pd.Timestamp(y, m, 1) + pd.offsets.MonthEnd(0)
+    return d - pd.Timedelta(days=(d.dayofweek - wd) % 7)
+
+
+def _observed(d):
+    return d - pd.Timedelta(days=1) if d.dayofweek == 5 else d + pd.Timedelta(days=1) if d.dayofweek == 6 else d
+
+
+def _easter(y):
+    a = y % 19; b, c = divmod(y, 100); d, e = divmod(b, 4); f = (b + 8) // 25; g = (b - f + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30; i, k = divmod(c, 4); l = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * l) // 451; mo, da = divmod(h + l - 7 * m + 114, 31)
+    return pd.Timestamp(y, mo, da + 1)
+
+
+def us_holidays(y):
+    """뉴욕증시 휴장일(정규 규칙). 토요일 새해는 대체 휴일 없음."""
+    h = {_nth_weekday(y, 1, 0, 3), _nth_weekday(y, 2, 0, 3), _easter(y) - pd.Timedelta(days=2),
+         _nth_weekday(y, 5, 0, -1), _observed(pd.Timestamp(y, 7, 4)), _nth_weekday(y, 9, 0, 1),
+         _nth_weekday(y, 11, 3, 4), _observed(pd.Timestamp(y, 12, 25))}
+    ny = pd.Timestamp(y, 1, 1)
+    if ny.dayofweek != 5:
+        h.add(_observed(ny))
+    if _observed(pd.Timestamp(y + 1, 1, 1)).year == y and pd.Timestamp(y + 1, 1, 1).dayofweek != 5:
+        h.add(_observed(pd.Timestamp(y + 1, 1, 1)))
+    if y >= 2022:
+        h.add(_observed(pd.Timestamp(y, 6, 19)))
+    return h
 
 
 def build_frame(session=None):

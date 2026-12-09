@@ -261,19 +261,24 @@ final class Auto {
         double filled = Toss.filledQty(bo), bavg = Toss.filledPrice(bo);
         if (Toss.isOpen(bo)) { try { api.cancel(p.getString("buyId")); } catch (Exception ignored) {} }
         // 실제 보유 수량을 넘지 않게
-        double held = 0;
-        JSONArray h = api.holdings();
-        for (int i = 0; i < h.length(); i++) {
-            JSONObject x = h.getJSONObject(i);
-            if (sym.equalsIgnoreCase(x.optString("symbol"))) {
-                held = Double.parseDouble(x.optString("sellableQuantity", x.optString("quantity", "0")));
+        double held = -1;   // -1: 잔고에서 확인 못 함 → 체결 수량 기준으로 매도 시도
+        try {
+            JSONArray h = api.holdings();
+            for (int i = 0; i < h.length(); i++) {
+                JSONObject x = h.getJSONObject(i);
+                if (sym.equalsIgnoreCase(x.optString("symbol"))) {
+                    String v = x.optString("sellableQuantity", "");
+                    if (v.isEmpty()) v = x.optString("quantity", "");
+                    try { held = Double.parseDouble(v); } catch (Exception ignored) {}
+                }
             }
-        }
+        } catch (Exception e) { log(c, "잔고 확인 실패, 체결 수량으로 매도할게요"); }
+        if (held < 0) held = filled;
         long q = (long) Math.floor(Math.min(filled, held));
         p.put("filled", filled); p.put("buyAvg", bavg);
         if (q < 1) {
             p.put("done", true); savePos(c, p);
-            say(c, "어젯밤 " + sym + " 매수가 체결되지 않아 팔 게 없어요");
+            say(c, filled > 0 ? sym + " 매도 가능 수량이 0주예요. 토스 앱에서 확인해 주세요" : "어젯밤 " + sym + " 매수가 체결되지 않아 팔 게 없어요");
             return;
         }
         double last = api.lastPrice(sym), lim = Math.round(last * 0.995 * 100) / 100.0;

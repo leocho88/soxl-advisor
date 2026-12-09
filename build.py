@@ -162,13 +162,17 @@ def adjust_pre(prob, ret, gx):
 
 
 LOG = os.path.join(ROOT, "live_log.csv")
-CUTOFF = {"pre": "20:30", "reg": "23:59"}
+def cutoff(session, mode):
+    """매수 시각(KST). 20:30 방식은 20:30, 정규장은 뉴욕 09:30 개장(서머타임 자동 반영)."""
+    if mode == "pre":
+        return pd.Timestamp(f"{session:%Y-%m-%d} 20:30").tz_localize("Asia/Seoul")
+    return pd.Timestamp(f"{session:%Y-%m-%d} 09:30").tz_localize("America/New_York").tz_convert("Asia/Seoul")
 
 
 def update_live_log(session, mode, pick, prob):
     """실전 예측 기록: 매수 시각 전까지의 마지막 예측만 남긴다(사후 수정 불가)."""
     now = pd.Timestamp.now(tz="Asia/Seoul")
-    cut = pd.Timestamp(f"{session:%Y-%m-%d} {CUTOFF[mode]}").tz_localize("Asia/Seoul")
+    cut = cutoff(session, mode)
     cols = ["session", "mode", "pick", "prob", "generated"]
     log = pd.read_csv(LOG, dtype=str) if os.path.exists(LOG) else pd.DataFrame(columns=cols)
     if now >= cut:
@@ -251,11 +255,21 @@ def main():
             except Exception as e:  # noqa
                 print("SOXX 프리마켓 보정 생략:", e)
         sig = signal(prob.fillna(0.5))
+        # 실전 기록이 있는 지난 날은 그날 실제로 보여 준 추천으로 표시(재계산값으로 바꿔치기하지 않음)
+        lv = {}
+        if os.path.exists(LOG):
+            lg_ = pd.read_csv(LOG, dtype=str)
+            for _, r_ in lg_[lg_["mode"] == mode].iterrows():
+                lv[pd.Timestamp(r_["session"])] = (r_["pick"], float(r_["prob"]))
         days = []
         for i, d in enumerate(F.index):
             if pd.isna(prob[d]):
                 continue
             s = int(sig[i])
+            live_day = d < session and d in lv
+            if live_day:
+                s = {"SOXL": 1, "SOXS": -1}.get(lv[d][0], 0)
+                prob[d] = lv[d][1]
             pick = "SOXL" if s > 0 else "SOXS" if s < 0 else "관망"
             bp = spx = None
             if mode == "pre" and d in P.index:
@@ -278,7 +292,7 @@ def main():
                 hit = bool(np.sign(rl) == s) if s else None
             days.append({"date": d.strftime("%Y-%m-%d"), "pick": pick, "prob": round(float(prob[d]), 3),
                          "pnl": pnl, "hit": hit, "src": src,
-                         "strong": bool(abs(prob[d] - 0.5) >= STRONG),
+                         "strong": bool(abs(prob[d] - 0.5) >= STRONG), "live": bool(live_day),
                          "bp": None if bp is None or pd.isna(bp) else round(float(bp), 2),
                          "sp": None if spx is None or pd.isna(spx) else round(float(spx), 2),
                          "lret": None if pd.isna(rl) else round(float(rl) * 100, 2),
@@ -296,6 +310,11 @@ def main():
                               "pm_note": pm_note if mode == "reg" else None}
         t = days[-1]
         live = update_live_log(session, mode, t["pick"], t["prob"])
+        # 매수 시각이 지난 뒤 다시 계산돼도, 화면에는 매수 시각 전에 낸 추천을 그대로 보여 줌
+        row = live[(live["session"] == f"{session:%Y-%m-%d}") & (live["mode"] == mode)]
+        if len(row) and pd.Timestamp.now(tz="Asia/Seoul") >= cutoff(session, mode):
+            t["pick"], t["prob"] = row["pick"].iloc[0], float(row["prob"].iloc[0])
+            t["strong"] = bool(abs(t["prob"] - 0.5) >= STRONG)
         out["modes"][mode]["live"] = [r for r in live[live["mode"] == mode].to_dict("records")]
         print(f"  {t['date']} 추천: {t['pick']} (SOXL 상승확률 {t['prob']*100:.1f}%)")
         print("  개발:", stats["dev"]); print("  시험:", stats["hold"])
