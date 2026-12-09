@@ -30,7 +30,7 @@ for i in range(0, len(syms), 100):
             continue
         d0 = reg.index[-1].date()
         prev_c = float(reg.Close.iloc[-1])
-        ah = x[(x.index.date == d0) & (t >= "16:00") & (x.Volume > 0)]
+        ah = x[(x.index.date == d0) & (t >= "16:00")]
         if ah.empty or prev_c < 2:
             continue
         rows.append(dict(sym=s, us_date=str(d0), prev_c=round(prev_c, 4), ah=round(float(ah.Close.iloc[-1]), 4),
