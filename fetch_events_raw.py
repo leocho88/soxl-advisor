@@ -7,6 +7,10 @@ H = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36
 pages = {"fomc_current.html": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
          "cpi_archive.html": "https://www.bls.gov/bls/news-release/cpi.htm",
          "cpi_schedule.html": "https://www.bls.gov/schedule/news_release/cpi.htm"}
+pages["cpi_alfred.html"] = "https://alfred.stlouisfed.org/series?seid=CPIAUCSL"
+pages["cpi_alfred_dl.html"] = "https://alfred.stlouisfed.org/series/downloaddata?seid=CPIAUCSL"
+for y in range(2014, 2027):
+    pages[f"cpi_fredcal_{y}.html"] = f"https://fred.stlouisfed.org/releases/calendar?rid=10&y={y}"
 for y in range(2013, 2021):
     pages[f"fomc_{y}.html"] = f"https://www.federalreserve.gov/monetarypolicy/fomchistorical{y}.htm"
 for name, url in pages.items():
