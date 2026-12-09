@@ -98,6 +98,7 @@ th{color:var(--g5);font-weight:500}th:first-child,td:first-child{text-align:left
 .why2 li{display:block;padding:8px 0;border-bottom:1px solid var(--g1);color:var(--g7)}
 .why2 li b{color:var(--g9)}
 .btn.pri{background:var(--blue);color:#fff}
+.ck{display:flex;gap:10px;align-items:center;padding:10px 0;font-size:15px;border-top:1px solid var(--g2)}.ck input{width:20px;height:20px;accent-color:var(--blue)}
 .foot{text-align:center;font-size:13px;color:var(--g5);padding:8px 24px}
 .dim{position:fixed;inset:0;background:#0007;display:none;z-index:9}
 .dim.on{display:block}
@@ -200,11 +201,14 @@ function today(){
   const why=t.pick==='관망'&&fomc?'FOMC 금리 발표 날은 과거 적중률이 30%대라 쉬어가요':t.pick==='관망'?`오를 확률 ${p.toFixed(0)}%로 방향이 애매해요`:`SOXL이 ${t.pick==='SOXL'?'오를':'내릴'} 확률 ${(t.pick==='SOXL'?p:100-p).toFixed(0)}%`;
   const r=(t.reasons||[]).slice(0,3).map(r=>`<li><span>${esc(r.name)} ${esc(r.value)}</span><span class="${r.dir==='SOXL'?'up':'dn'}">${esc(r.dir)} 쪽</span></li>`).join('');
   $('today').innerHTML=`<div class="date">${kd(t.date)} ${mode==='pre'?'밤 8시 30분':'밤 정규장'}</div>
-   <h1 class="say">${say}</h1><p class="why1">${why}</p>${ev.length?`<p class="badge" style="margin-top:10px;background:var(--warnbg);color:var(--warn)">변동 큰 날 · ${ev.map(esc).join(', ')}</p>`:''}${mode==='pre'&&+DATA.generated.slice(11,13)<19?'<p class="badge" style="margin-top:10px">잠정 신호예요. 저녁 7시 40분쯤 프리마켓까지 반영해 다시 계산돼요</p>':''}
+   <h1 class="say">${say}</h1><p class="why1">${why}</p>${ev.length?`<p class="badge" style="margin-top:10px;background:var(--warnbg);color:var(--warn)">변동 큰 날 · ${ev.map(esc).join(', ')}</p>`:''}${(()=>{const L=liveStats();return L.warn==='bad'&&t.pick!=='관망'?`<p class="badge" style="margin-top:10px;background:var(--redbg);color:var(--red)">최근 실전 ${L.rn}번 적중 ${L.rh}% · 금액을 줄이세요</p>`:''})()}${mode==='pre'&&+DATA.generated.slice(11,13)<19?'<p class="badge" style="margin-top:10px">잠정 신호예요. 저녁 7시 40분쯤 프리마켓까지 반영해 다시 계산돼요</p>':''}
    <div class="gauge"><i style="left:${Math.min(97,Math.max(3,p))}%"></i></div>
    <div class="glab"><span>SOXS</span><span class="badge ${k}">${lvl}</span><span>SOXL</span></div>
    ${r?`<details><summary>왜 이렇게 판단했나요?</summary><ul class="rows">${r}</ul></details>`:''}`;
 }
+const CK=['오늘이 \'변동 큰 날\'인지 확인했어요','넣을 금액이 운용 자금의 20% 이하예요','지정가로 주문해요 (시장가 아님)','내일 아침 팔 시간과 가격을 정해 뒀어요','잃어도 생활에 지장 없는 돈이에요'];
+const ckKey=()=>'sx-ck-'+mode+'-'+last().date;
+const ckGet=()=>{try{return JSON.parse(localStorage.getItem(ckKey())||'[]')}catch(e){return []}};
 function order(){
   const t=last(),q=DATA.quote||{},pre=mode==='pre',ds=M().days,prev=ds[ds.length-2];
   const cap=parseFloat($('iCap').value)||0,amt=cap?cap*(Math.min(100,parseFloat($('iPct').value)||20))/100*1e4:DATA.stake;
@@ -226,6 +230,13 @@ function order(){
      <li><span>금액</span><span class="num">${Math.round(amt/1e4)}만원</span></li></ul>
      <p class="small" style="margin:6px 0 0">${esc(x.time)} 가격 기준이에요. 주문할 때 현재가가 다르면 그 가격 +0.5%까지만 사세요.${pre?' 매도 지정가는 매일 07:40쯤 이 화면에서 다시 계산돼요.':''}</p>${tKeys()&&qty>0?`<button class="btn pri" data-to="${t.pick}|BUY|${lim.toFixed(2)}|${qty}">토스로 매수 주문</button>`:''}`;
   }
+  if(t.pick!=='관망'&&x&&q.krw){
+    const ws=M().days.filter(d=>d.pnl!=null&&d.pick!=='관망').map(d=>d.pick==='SOXL'?d.lret:d.sret).filter(v=>v!=null);
+    const worst=ws.length?Math.min(...ws.slice(-500)):null;
+    const ck=CK.map((c,i)=>`<label class="ck"><input type="checkbox" data-ck="${i}" ${ckGet()[i]?'checked':''}> ${c}</label>`).join('');
+    h+=`<p class="small" style="margin:16px 0 0;color:var(--warn)">3배 레버리지라 하룻밤에 ±10% 넘게 움직이기도 해요.${worst!=null?` 최근 2년 가장 나빴던 날은 ${worst.toFixed(1)}%였어요.`:''} 추천은 확률일 뿐이고, 잃어도 되는 돈만 넣으세요.</p>
+     <details class="ckl"${ckGet().filter(Boolean).length<CK.length?' open':''}><summary>매수 전 체크리스트 <span class="num">${ckGet().filter(Boolean).length}/${CK.length}</span></summary>${ck}</details>`;
+  }
   $('order').style.display=h?'':'none';$('order').innerHTML=h;
 }
 
@@ -243,7 +254,9 @@ function toss(){
    ${s.keys?'':'<p class="small" style="margin:6px 0 4px">키를 넣으면 잔고를 불러오고, 버튼 한 번으로 주문하고, 자동매매를 켤 수 있어요. 키는 이 폰에만 암호화돼 저장돼요.</p><button class="btn pri" data-tb="setup">토스증권 연결하기</button>'}
    <ul class="rows"><li><span>자동매매</span><span class="${a.on&&!a.dry?'up':''}"><b>${st}</b>${a.on?` · 1회 ${a.amt}만원${a.strong?' · ★만':''}`:''}</span></li>
    ${a.on&&s.next?`<li><span>다음 매수 점검</span><span class="num">${esc(s.next)}</span></li>`:''}
-   ${a.on&&!s.exact?'<li><span>시각</span><span>정확한 시각 권한이 없어 몇 분 늦을 수 있어요</span></li>':''}</ul>
+   ${a.on&&a.dry?`<li><span>모의 매매</span><span class="num">${s.dryDone||0}/${s.dryNeeded||10}번 · ${(s.dryDone||0)>=(s.dryNeeded||10)?'실제 주문 가능':'다 채우면 실제 주문 가능'}</span></li>`:''}
+   <li><span>저녁 신호 알림</span><span><button class="mini" data-tb="notifyToggle">${s.notify?'켜짐':'꺼짐'}</button></span></li>
+      ${a.on&&!s.exact?'<li><span>시각</span><span>정확한 시각 권한이 없어 몇 분 늦을 수 있어요</span></li>':''}</ul>
    ${s.keys?'<button class="btn" data-tb="holdings">잔고 불러오기</button>':''}
    <button class="btn" data-tb="autoSettings">자동매매 설정</button>
    <div style="display:flex;gap:8px;margin-top:12px"><button class="mini" data-tb="dryRun">지금 점검 (모의)</button>${s.keys?'<button class="mini" data-tb="forget">연결 해제</button>':''}</div>
@@ -306,15 +319,19 @@ function advise(){
 // ---------- 실전 예측 기록 ----------
 function liveStats(){
   const L=(M().live||[]),byD=Object.fromEntries(M().days.map(x=>[x.date,x]));
-  let n=0,w=0,p=0,done=0;
-  L.forEach(r=>{const d=byD[r.session];if(!d||d.lret==null)return;done++;if(r.pick==='관망')return;
-    const ret=r.pick==='SOXL'?d.lret:d.sret;n++;if(ret>0)w++;p+=(ret/100-DATA.cost)*DATA.stake/1e4});
-  return {logged:L.length,done,n,w,p,since:L.length?L[0].session:null};
+  let n=0,w=0,p=0,done=0;const hits=[];
+  [...L].sort((a,b)=>a.session<b.session?-1:1).forEach(r=>{const d=byD[r.session];if(!d||d.lret==null)return;done++;if(r.pick==='관망')return;
+    const ret=r.pick==='SOXL'?d.lret:d.sret;n++;if(ret>0)w++;hits.push(ret>0);p+=(ret/100-DATA.cost)*DATA.stake/1e4});
+  const last=hits.slice(-20),rh=last.length?Math.round(last.filter(Boolean).length/last.length*100):null;
+  // 기준: 10회 이상 쌓였을 때 50% 미만이면 경고, 55% 미만이면 주의
+  const warn=last.length>=10&&rh<50?'bad':last.length>=10&&rh<55?'low':'';
+  return {logged:L.length,done,n,w,p,since:L.length?L[0].session:null,rn:last.length,rh,warn};
 }
 function liveBox(){
   const s=liveStats();if(!s.logged)return '';
   return `<div class="light" style="margin:14px 0 0;display:block"><b>실전 기록</b> <span class="small">${esc(s.since)}부터 매일 저장</span>
    <p>${s.n?`${s.n}번 매수 중 ${s.w}번 맞힘 · <b class="${s.p>0?'up':'dn'}">${won(s.p)}</b>`:`${s.logged}일 기록, 아직 결과가 나온 매수가 없어요`}</p>
+   ${s.rn?`<p>최근 ${s.rn}번 적중 <b class="${s.warn==='bad'?'dn':''}">${s.rh}%</b>${s.rn<10?' · 10번 이상 쌓이면 경고를 시작해요':s.warn==='bad'?' · <b class="dn">기준(50%)보다 낮아요. 금액을 줄이거나 쉬어가세요</b>':s.warn==='low'?' · 백테스트(55%)보다 낮아요. 조심해서 보세요':' · 백테스트 수준이에요'}</p>`:''}
    <p style="font-size:13px">매일 추천을 바꿀 수 없게 저장해 두고, 결과가 나오면 백테스트와 따로 채점해요.</p></div>`;
 }
 // ---------- 매매일지 ----------
@@ -478,6 +495,7 @@ $('cal').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)
 loadForm();F.forEach(k=>$(k).addEventListener('input',()=>{saveForm();order();advise()}));
 $('ref').addEventListener('click',refresh);
 $('toss').addEventListener('click',e=>{const b=e.target.closest('[data-tb]');if(b&&TB&&TB[b.dataset.tb])TB[b.dataset.tb]()});
+$('order').addEventListener('change',e=>{const c=e.target.closest('[data-ck]');if(!c)return;const a=ckGet();a[+c.dataset.ck]=c.checked;try{localStorage.setItem(ckKey(),JSON.stringify(a))}catch(x){}const sm=$('order').querySelector('.ckl summary span');if(sm)sm.textContent=`${a.filter(Boolean).length}/${CK.length}`});
 $('order').addEventListener('click',e=>{const b=e.target.closest('[data-to]');if(b&&TB){const [s,d,p,q]=b.dataset.to.split('|');TB.order(s,d,p,q)}});
 $('jAdd').addEventListener('click',()=>jForm());
 $('jList').addEventListener('click',e=>{const li=e.target.closest('[data-j]');if(li)jShow(li.dataset.j)});

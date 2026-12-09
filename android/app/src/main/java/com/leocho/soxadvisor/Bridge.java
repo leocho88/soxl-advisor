@@ -94,6 +94,10 @@ final class Bridge {
             o.put("acct", Sec.get(act, "acctMask"));
             o.put("set", Auto.settings(act));
             o.put("next", p.getString("next", ""));
+            o.put("notify", p.getBoolean("notify", false));
+            o.put("dryDone", p.getInt("dryDone", 0));
+            o.put("dryNeeded", Auto.DRY_NEEDED);
+            o.put("streak", p.getInt("streak", 0));
             o.put("exact", Auto.exactOk(act));
             o.put("log", new JSONArray(p.getString("log", "[]")));
             o.put("trades", new JSONArray(p.getString("trades", "[]")));
@@ -218,6 +222,11 @@ final class Bridge {
             Switch dry = sw(l, "모의 실행 (실제 주문 없이 알림만)", p.getBoolean("dry", true));
             Switch strong = sw(l, "강한 신호(★)일 때만 사기", p.getBoolean("strong", false));
             EditText amt = field(l, "1회 매수 금액 (만원, 최대)", String.valueOf(p.getInt("amt", 100)), InputType.TYPE_CLASS_NUMBER);
+            EditText mst = field(l, "연속 손실 몇 번이면 자동 중단", String.valueOf(p.getInt("maxStreak", 3)), InputType.TYPE_CLASS_NUMBER);
+            EditText mls = field(l, "한 번 손실이 몇 만원 넘으면 자동 중단", String.valueOf(p.getInt("maxLoss", 30)), InputType.TYPE_CLASS_NUMBER);
+            int dd = p.getInt("dryDone", 0);
+            note(l, dd >= Auto.DRY_NEEDED ? "모의 매매 " + dd + "번 완료 · 실제 주문을 켤 수 있어요"
+                    : "실제 주문은 모의 매매를 " + Auto.DRY_NEEDED + "번 끝까지 마친 뒤 켤 수 있어요 (지금 " + dd + "번)");
             note(l, "평일 20:31에 신호대로 지정가(현재가 +0.5%) 매수, 다음날 08:01에 자동매매로 산 수량만 지정가(−0.5%) 매도해요. 관망 날은 쉬어요. 하루 1번만 사고, 물타기는 하지 않아요. 폰이 꺼져 있거나 인터넷이 끊기면 실행되지 않아요.");
             new AlertDialog.Builder(act).setTitle("자동매매 설정").setView(l)
                     .setNegativeButton("취소", null)
@@ -225,12 +234,18 @@ final class Bridge {
                         int a;
                         try { a = Integer.parseInt(amt.getText().toString().trim()); } catch (Exception e) { a = -1; }
                         if (a < 1 || a > 100000) { emit("auto", ok(false, "금액은 1만원 이상으로 넣어 주세요")); return; }
+                        int ms, ml;
+                        try { ms = Integer.parseInt(mst.getText().toString().trim()); ml = Integer.parseInt(mls.getText().toString().trim()); } catch (Exception e) { ms = -1; ml = -1; }
+                        if (ms < 1 || ms > 20 || ml < 1) { emit("auto", ok(false, "중단 기준을 확인해 주세요 (연속 손실 1~20번, 손실 1만원 이상)")); return; }
                         boolean wantLive = on.isChecked() && !dry.isChecked();
+                        if (wantLive && p.getInt("dryDone", 0) < Auto.DRY_NEEDED) { emit("auto", ok(false, "모의 매매를 " + Auto.DRY_NEEDED + "번 마친 뒤 실제 주문을 켤 수 있어요 (지금 " + p.getInt("dryDone", 0) + "번)")); return; }
+                        int fms = ms, fml = ml;
                         if (wantLive && !Sec.hasKeys(act)) { emit("auto", ok(false, "실제 주문은 토스증권 연결 후에 켤 수 있어요")); return; }
                         int fa = a;
                         Runnable save = () -> {
                             p.edit().putBoolean("on", on.isChecked()).putBoolean("dry", dry.isChecked())
-                                    .putBoolean("strong", strong.isChecked()).putInt("amt", fa).apply();
+                                    .putBoolean("strong", strong.isChecked()).putInt("amt", fa)
+                                    .putInt("maxStreak", fms).putInt("maxLoss", fml).putInt("streak", 0).apply();
                             Auto.schedule(act);
                             Auto.log(act, on.isChecked() ? "자동매매 켬 (" + (dry.isChecked() ? "모의" : "실제 주문") + ", 1회 " + fa + "만원)" : "자동매매 끔");
                             if (on.isChecked()) askPermissions();
@@ -257,6 +272,25 @@ final class Bridge {
                         try { act.startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + act.getPackageName()))); } catch (Exception ignored) {}
                     }).show();
         }
+    }
+
+    /** 저녁 신호 확정 알림 켜기/끄기 (평일 19:52, 늦으면 20:25까지 다시 확인) */
+    @JavascriptInterface
+    public void notifyToggle() {
+        if (!allowed) return;
+        act.runOnUiThread(() -> {
+            SharedPreferences p = Auto.sp(act);
+            boolean on = p.getBoolean("notify", false);
+            new AlertDialog.Builder(act).setTitle(on ? "신호 알림 끄기" : "신호 알림 켜기")
+                    .setMessage(on ? "저녁 신호 알림을 끌까요?" : "평일 저녁 7시 50분쯤 20:30 신호가 확정되면 알림으로 알려 드려요. 자동매매와는 따로 동작해요.")
+                    .setNegativeButton("취소", null)
+                    .setPositiveButton(on ? "끄기" : "켜기", (d, w) -> {
+                        p.edit().putBoolean("notify", !on).apply();
+                        Auto.schedule(act);
+                        if (!on) askPermissions();
+                        emit("auto", ok(true, on ? "신호 알림을 껐어요" : "신호 알림을 켰어요"));
+                    }).show();
+        });
     }
 
     /** 지금 오늘 밤 매수 점검을 모의로 실행 (실제 주문 없음) */

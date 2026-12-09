@@ -77,11 +77,12 @@ final class Auto {
     static String fmt(String f, long t) { SimpleDateFormat s = new SimpleDateFormat(f, Locale.US); s.setTimeZone(KST); return s.format(t); }
     static Calendar kst() { return Calendar.getInstance(KST, Locale.KOREA); }
 
-    private static final String[] KINDS = {"B", "S", "C1", "C2"};
-    private static final int[][] AT = {{20, 31}, {8, 1}, {8, 30}, {8, 55}};
+    private static final String[] KINDS = {"B", "S", "C1", "C2", "N"};
+    private static final int[][] AT = {{20, 31}, {8, 1}, {8, 30}, {8, 55}, {19, 52}};
+    static final int DRY_NEEDED = 10;   // 실제 주문을 켜려면 모의 매매를 이만큼 끝까지 마쳐야 함(약 2주)
 
     private static boolean dayOk(String k, int dow) {
-        if (k.equals("B")) return dow >= Calendar.MONDAY && dow <= Calendar.FRIDAY;
+        if (k.equals("B") || k.equals("N")) return dow >= Calendar.MONDAY && dow <= Calendar.FRIDAY;
         return dow >= Calendar.TUESDAY && dow <= Calendar.SATURDAY;
     }
 
@@ -113,10 +114,12 @@ final class Auto {
     /** 켜져 있으면 다음 알람 4개 예약, 꺼져 있으면 모두 취소 */
     static void schedule(Context c) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
-        boolean on = sp(c).getBoolean("on", false);
+        boolean on = sp(c).getBoolean("on", false), nt = sp(c).getBoolean("notify", false);
         for (String k : KINDS) {
-            if (on) setAlarm(c, k, nextTime(k)); else am.cancel(pi(c, k));
+            boolean want = k.equals("N") ? nt : on;
+            if (want) setAlarm(c, k, nextTime(k)); else am.cancel(pi(c, k));
         }
+        if (!nt) am.cancel(pi(c, "N2"));
         if (!on) am.cancel(pi(c, "B2"));
         if (on) sp(c).edit().putString("next", fmt("MM/dd HH:mm", nextTime("B"))).apply();
     }
@@ -169,6 +172,7 @@ final class Auto {
     /** force=true: 시간과 무관하게 매수 점검만 모의로 해 봄(점검 버튼) */
     static void run(Context c, String kind, boolean force) {
         try {
+            if (kind.startsWith("N")) { signalNotify(c, kind); return; }
             if (!force && !sp(c).getBoolean("on", false)) return;
             switch (kind) {
                 case "B": case "B2": buy(c, kind, force); break;
@@ -225,7 +229,7 @@ final class Auto {
         if (qty < 1) { say(c, tag + sym + " 1주 가격이 설정 금액 " + amt + "만원보다 커서 못 사요"); return; }
         String desc = sym + " " + qty + "주 $" + Toss.px(lim) + " 이하 (약 " + Math.round(qty * lim * fx / 1e4) + "만원, SOXL 상승확률 " + prob + ")";
         JSONObject np = new JSONObject();
-        np.put("session", session); np.put("sym", sym); np.put("qty", qty); np.put("lim", lim); np.put("dry", dry);
+        np.put("session", session); np.put("sym", sym); np.put("qty", qty); np.put("lim", lim); np.put("dry", dry); np.put("fx", fx);
         if (dry) {
             np.put("buy", last);
             if (!force) savePos(c, np);
@@ -254,6 +258,7 @@ final class Auto {
             tr.put("date", p.getString("session")); tr.put("tk", sym); tr.put("qty", p.getLong("qty"));
             tr.put("buy", buy); tr.put("sell", last); tr.put("dry", true);
             addTrade(c, tr);
+            sp(c).edit().putInt("dryDone", sp(c).getInt("dryDone", 0) + 1).apply();
             return;
         }
         Toss api = new Toss(c);
@@ -321,6 +326,53 @@ final class Auto {
         tr.put("buy", bAvg); tr.put("sell", Math.round(sAvg * 100) / 100.0); tr.put("dry", false);
         addTrade(c, tr);
         say(c, String.format(Locale.US, "정리 완료: %s %.0f주 $%.2f → $%.2f (%+.2f%%). 매매일지에 기록돼요", sym, tq, bAvg, sAvg, (sAvg / bAvg - 1) * 100));
+        guard(c, (sAvg - bAvg) * tq * p.optDouble("fx", 1350));
+    }
+
+    // ---------- 보호장치 ----------
+    /** 실제 매매 한 번이 끝날 때마다: 연속 손실 횟수·1회 손실 한도를 넘으면 자동매매를 끔 */
+    static void guard(Context c, double pnlWon) {
+        SharedPreferences p = sp(c);
+        int streak = pnlWon < 0 ? p.getInt("streak", 0) + 1 : 0;
+        p.edit().putInt("streak", streak).apply();
+        int maxStreak = p.getInt("maxStreak", 3), maxLoss = p.getInt("maxLoss", 30);
+        String why = null;
+        if (pnlWon < 0 && -pnlWon >= maxLoss * 1e4) why = String.format(Locale.US, "한 번에 %.0f만원을 잃어 손실 한도(%d만원)를 넘었어요", -pnlWon / 1e4, maxLoss);
+        else if (streak >= maxStreak) why = streak + "번 연속 손실이에요";
+        if (why != null) {
+            p.edit().putBoolean("on", false).putInt("streak", 0).apply();
+            schedule(c);
+            say(c, "자동매매를 멈췄어요. " + why + ". 다시 켜려면 앱에서 자동매매 설정을 여세요");
+        }
+    }
+
+    // ---------- 저녁 신호 알림 ----------
+    static void signalNotify(Context c, String kind) throws Exception {
+        if (!sp(c).getBoolean("notify", false)) return;
+        String today = fmt("yyyy-MM-dd", System.currentTimeMillis());
+        if (today.equals(sp(c).getString("notified", ""))) return;
+        JSONObject d = fetchData();
+        String gen = d.optString("generated");
+        boolean fresh = gen.startsWith(today) && gen.length() >= 13 && Integer.parseInt(gen.substring(11, 13)) >= 19;
+        Calendar n = kst();
+        int mins = n.get(Calendar.HOUR_OF_DAY) * 60 + n.get(Calendar.MINUTE);
+        if (!today.equals(d.optString("session"))) { sp(c).edit().putString("notified", today).apply(); return; }   // 오늘 밤 미국 장 없음
+        if (!fresh) {
+            if (mins < 20 * 60 + 25) { setAlarm(c, "N2", System.currentTimeMillis() + 8 * 60_000); return; }
+            notify(c, "오늘 밤 신호", "저녁 계산이 아직 안 올라왔어요. 앱에서 확인해 주세요");
+            sp(c).edit().putString("notified", today).apply();
+            return;
+        }
+        JSONArray days = d.getJSONObject("modes").getJSONObject("pre").getJSONArray("days");
+        JSONObject t = days.getJSONObject(days.length() - 1);
+        String pick = t.optString("pick");
+        long pr = Math.round(t.optDouble("prob") * 100);
+        JSONArray ev = t.optJSONArray("events");
+        String evs = ev != null && ev.length() > 0 ? " · 변동 큰 날(" + ev.optString(0) + ")" : "";
+        String msg = pick.equals("관망") ? "오늘 밤은 쉬어가요" + evs
+                : "오늘 밤 20:30 " + pick + " 매수 · SOXL 상승확률 " + pr + "%" + (t.optBoolean("strong") ? " ★" : "") + evs;
+        notify(c, "오늘 밤 신호 확정", msg);
+        sp(c).edit().putString("notified", today).apply();
     }
 
     // ---------- 리시버 ----------
@@ -338,7 +390,7 @@ final class Auto {
             if (!a.startsWith("sx.")) return;
             String kind = a.substring(3);
             Context app = c.getApplicationContext();
-            if (!kind.equals("B2")) setAlarm(app, kind, nextTime(kind));       // 다음 회차 먼저 예약
+            if (!kind.equals("B2") && !kind.equals("N2")) setAlarm(app, kind, nextTime(kind));       // 다음 회차 먼저 예약
             PendingResult pr = goAsync();
             new Thread(() -> { try { run(app, kind, false); } finally { pr.finish(); } }).start();
         }
