@@ -335,7 +335,7 @@ final class Auto {
         SharedPreferences p = sp(c);
         int streak = pnlWon < 0 ? p.getInt("streak", 0) + 1 : 0;
         p.edit().putInt("streak", streak).apply();
-        int maxStreak = p.getInt("maxStreak", 3), maxLoss = p.getInt("maxLoss", 30);
+        int maxStreak = p.getInt("maxStreak", 5), maxLoss = p.getInt("maxLoss", 30);
         String why = null;
         if (pnlWon < 0 && -pnlWon >= maxLoss * 1e4) why = String.format(Locale.US, "한 번에 %.0f만원을 잃어 손실 한도(%d만원)를 넘었어요", -pnlWon / 1e4, maxLoss);
         else if (streak >= maxStreak) why = streak + "번 연속 손실이에요";

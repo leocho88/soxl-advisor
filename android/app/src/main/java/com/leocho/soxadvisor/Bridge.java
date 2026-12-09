@@ -222,7 +222,7 @@ final class Bridge {
             Switch dry = sw(l, "모의 실행 (실제 주문 없이 알림만)", p.getBoolean("dry", true));
             Switch strong = sw(l, "강한 신호(★)일 때만 사기", p.getBoolean("strong", false));
             EditText amt = field(l, "1회 매수 금액 (만원, 최대)", String.valueOf(p.getInt("amt", 100)), InputType.TYPE_CLASS_NUMBER);
-            EditText mst = field(l, "연속 손실 몇 번이면 자동 중단", String.valueOf(p.getInt("maxStreak", 3)), InputType.TYPE_CLASS_NUMBER);
+            EditText mst = field(l, "연속 손실 몇 번이면 자동 중단", String.valueOf(p.getInt("maxStreak", 5)), InputType.TYPE_CLASS_NUMBER);
             EditText mls = field(l, "한 번 손실이 몇 만원 넘으면 자동 중단", String.valueOf(p.getInt("maxLoss", 30)), InputType.TYPE_CLASS_NUMBER);
             int dd = p.getInt("dryDone", 0);
             note(l, dd >= Auto.DRY_NEEDED ? "모의 매매 " + dd + "번 완료 · 실제 주문을 켤 수 있어요"
