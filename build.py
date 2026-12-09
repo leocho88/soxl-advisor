@@ -162,6 +162,25 @@ def adjust_pre(prob, ret, gx):
 
 
 LOG = os.path.join(ROOT, "live_log.csv")
+EVENT_NAMES = {"FOMC": "FOMC 금리 발표", "CPI": "미국 물가(CPI) 발표", "NVDA": "엔비디아 실적 발표"}
+
+
+def load_events(index):
+    """큰 일정 → 모드별 해당 세션. 엔비디아는 장 마감 후 발표라 20:30 방식은 그날 밤, 정규장은 다음 거래일."""
+    p = os.path.join(ROOT, "events.csv")
+    out = {"pre": {}, "reg": {}}
+    if not os.path.exists(p):
+        return out
+    ev = pd.read_csv(p)
+    for d, e in zip(pd.to_datetime(ev["date"]), ev["event"]):
+        out["pre"].setdefault(d, set()).add(e)
+        if e == "NVDA":
+            nd = index[index > d]
+            d = nd[0] if len(nd) else d + pd.offsets.BDay(1)
+        out["reg"].setdefault(d, set()).add(e)
+    return out
+
+
 def cutoff(session, mode):
     """매수 시각(KST). 20:30 방식은 20:30, 정규장은 뉴욕 09:30 개장(서머타임 자동 반영)."""
     if mode == "pre":
@@ -239,6 +258,7 @@ def main():
         print("시세 정보 생략:", e)
     out = {"session": session.strftime("%Y-%m-%d"), "quote": quote, "generated": pd.Timestamp.now(tz="Asia/Seoul").strftime("%Y-%m-%d %H:%M"),
            "thresh": THRESH, "strong": STRONG, "holdout": HOLDOUT, "cost": E.COST, "stake": E.STAKE, "modes": {}}
+    EVENTS = load_events(F.index)
     for mode, feats in (("pre", fp), ("reg", fr)):
         print("모드", mode, "워크포워드 중...")
         prob, reasons = walk(F, feats)
@@ -255,6 +275,11 @@ def main():
             except Exception as e:  # noqa
                 print("SOXX 프리마켓 보정 생략:", e)
         sig = signal(prob.fillna(0.5))
+        # 12/9 검증: FOMC 날 적중률 2017년 이후 22~36%(두 방식 모두, 개발·시험 구간 모두) → 그날은 관망
+        evm = EVENTS[mode]
+        for i, d in enumerate(F.index):
+            if "FOMC" in evm.get(d, ()):
+                sig[i] = 0
         # 실전 기록이 있는 지난 날은 그날 실제로 보여 준 추천으로 표시(재계산값으로 바꿔치기하지 않음)
         lv = {}
         if os.path.exists(LOG):
@@ -293,6 +318,7 @@ def main():
             days.append({"date": d.strftime("%Y-%m-%d"), "pick": pick, "prob": round(float(prob[d]), 3),
                          "pnl": pnl, "hit": hit, "src": src,
                          "strong": bool(abs(prob[d] - 0.5) >= STRONG), "live": bool(live_day),
+                         "events": [EVENT_NAMES.get(e, e) for e in sorted(evm.get(d, ()))],
                          "bp": None if bp is None or pd.isna(bp) else round(float(bp), 2),
                          "sp": None if spx is None or pd.isna(spx) else round(float(spx), 2),
                          "lret": None if pd.isna(rl) else round(float(rl) * 100, 2),

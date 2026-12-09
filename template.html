@@ -16,9 +16,9 @@
    PICTURE: 오늘의 결정을 크게, 그 아래 주문 리스트와 신뢰도 신호등.
    COLOUR and TYPE: 흰 카드와 회색 바탕, 상승 빨강 #f04452, 하락 파랑 #3182f6, 회색 텍스트 단계. Pretendard.
    LAYOUT: 560px 한 줄 컬럼, 카드 사이 회색 띠, 날짜 상세는 아래 시트. */
-:root{color-scheme:light;--bg:#f2f4f6;--card:#fff;--g9:#191f28;--g7:#4e5968;--g5:#8b95a1;--g2:#e5e8eb;--g1:#f2f4f6;--redbg:#ffeeee;--bluebg:#e8f3ff;--red:#f04452;--blue:#3182f6;--green:#03b26c}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#101013;--card:#1c1c21;--g9:#f2f4f6;--g7:#b0b8c1;--g5:#7e8792;--g2:#2c2c34;--g1:#26262d;--redbg:#3a1d21;--bluebg:#172a45}}
-:root[data-theme=dark]{color-scheme:dark;--bg:#101013;--card:#1c1c21;--g9:#f2f4f6;--g7:#b0b8c1;--g5:#7e8792;--g2:#2c2c34;--g1:#26262d;--redbg:#3a1d21;--bluebg:#172a45}
+:root{color-scheme:light;--bg:#f2f4f6;--card:#fff;--g9:#191f28;--g7:#4e5968;--g5:#8b95a1;--g2:#e5e8eb;--g1:#f2f4f6;--redbg:#ffeeee;--bluebg:#e8f3ff;--red:#f04452;--blue:#3182f6;--green:#03b26c;--warnbg:#fff4e5;--warn:#b25e00}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#101013;--card:#1c1c21;--g9:#f2f4f6;--g7:#b0b8c1;--g5:#7e8792;--g2:#2c2c34;--g1:#26262d;--redbg:#3a1d21;--bluebg:#172a45;--warnbg:#3a2a12;--warn:#ffb05c}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#101013;--card:#1c1c21;--g9:#f2f4f6;--g7:#b0b8c1;--g5:#7e8792;--g2:#2c2c34;--g1:#26262d;--redbg:#3a1d21;--bluebg:#172a45;--warnbg:#3a2a12;--warn:#ffb05c}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--g9);font:16px/1.5 "Pretendard Variable",Pretendard,-apple-system,system-ui,sans-serif;letter-spacing:-.01em;-webkit-font-smoothing:antialiased;overflow-x:clip}
 .app{max-width:560px;margin:0 auto;padding:12px 0 calc(40px + env(safe-area-inset-bottom))}
@@ -158,6 +158,7 @@ th{color:var(--g5);font-weight:500}th:first-child,td:first-child{text-align:left
     <details><summary>어떻게 계산했나요?</summary><div class="small">
       <p>미국·아시아 반도체 흐름 등 60여 개 지표로 SOXL이 오를 확률을 계산해요. 55% 이상이면 SOXL, 45% 이하면 SOXS, 그 사이는 쉬어가요.</p>
       <p>20:30 방식은 저녁 7시 40분쯤 SOXX(반도체 지수 ETF) 프리마켓 등락을 한 번 더 반영해요. 2025년부터 시험한 결과 적중률이 54%에서 58% 정도로 올랐어요. 그래서 저녁 계산 전의 신호는 잠정이에요.</p>
+      <p>FOMC 금리 발표 날은 쉬어가요. 2017년 이후 이런 날의 적중률이 22~36%로 낮았어요. 물가(CPI) 발표나 엔비디아 실적 날은 '변동 큰 날'로만 표시해요.</p>
       <p>자가학습: 계산할 때마다 어제까지 확정된 결과를 모두 넣어 모델을 다시 학습해요. 매일의 추천은 실전 기록으로 저장해서, 시간이 지날수록 실제 성적이 쌓여요.</p>
       <p>과거 날짜는 그날 알 수 있던 정보로만 다시 계산했어요. 손익은 200만원 기준이고 수수료·환전 비용 0.25%를 뺐어요.</p>
       <p>들고 있는 종목을 다음 날까지 계속 들고 가거나, 손실 중에 물타기를 하는 6가지 방법도 2024년부터 실제 시간대 가격으로 시험했어요. 모두 매일 정리하는 것보다 손실과 낙폭이 컸어요.</p>
@@ -193,12 +194,13 @@ const J=(w,a,b)=>w+(/SOXL$|관망$/.test(w)?a:b); // 받침 있으면 a
 
 function today(){
   const t=last(),k=K(t.pick),p=t.prob*100,conf=Math.abs(p-50);
-  const lvl=t.pick==='관망'?'애매해요':conf>=9?'강한 신호':'보통 신호';
+  const ev=t.events||[],fomc=ev.some(e=>e.startsWith('FOMC'));
+  const lvl=t.pick==='관망'?(fomc?'쉬는 날':'애매해요'):conf>=9?'강한 신호':'보통 신호';
   const say=t.pick==='관망'?'오늘 밤은 쉬어가요':`오늘 밤 <b class="${k}">${t.pick}</b>${t.pick==='SOXL'?'을':'를'} 사세요`;
-  const why=t.pick==='관망'?`오를 확률 ${p.toFixed(0)}%로 방향이 애매해요`:`SOXL이 ${t.pick==='SOXL'?'오를':'내릴'} 확률 ${(t.pick==='SOXL'?p:100-p).toFixed(0)}%`;
+  const why=t.pick==='관망'&&fomc?'FOMC 금리 발표 날은 과거 적중률이 30%대라 쉬어가요':t.pick==='관망'?`오를 확률 ${p.toFixed(0)}%로 방향이 애매해요`:`SOXL이 ${t.pick==='SOXL'?'오를':'내릴'} 확률 ${(t.pick==='SOXL'?p:100-p).toFixed(0)}%`;
   const r=(t.reasons||[]).slice(0,3).map(r=>`<li><span>${esc(r.name)} ${esc(r.value)}</span><span class="${r.dir==='SOXL'?'up':'dn'}">${esc(r.dir)} 쪽</span></li>`).join('');
   $('today').innerHTML=`<div class="date">${kd(t.date)} ${mode==='pre'?'밤 8시 30분':'밤 정규장'}</div>
-   <h1 class="say">${say}</h1><p class="why1">${why}</p>${mode==='pre'&&+DATA.generated.slice(11,13)<19?'<p class="badge" style="margin-top:10px">잠정 신호예요. 저녁 7시 40분쯤 프리마켓까지 반영해 다시 계산돼요</p>':''}
+   <h1 class="say">${say}</h1><p class="why1">${why}</p>${ev.length?`<p class="badge" style="margin-top:10px;background:var(--warnbg);color:var(--warn)">변동 큰 날 · ${ev.map(esc).join(', ')}</p>`:''}${mode==='pre'&&+DATA.generated.slice(11,13)<19?'<p class="badge" style="margin-top:10px">잠정 신호예요. 저녁 7시 40분쯤 프리마켓까지 반영해 다시 계산돼요</p>':''}
    <div class="gauge"><i style="left:${Math.min(97,Math.max(3,p))}%"></i></div>
    <div class="glab"><span>SOXS</span><span class="badge ${k}">${lvl}</span><span>SOXL</span></div>
    ${r?`<details><summary>왜 이렇게 판단했나요?</summary><ul class="rows">${r}</ul></details>`:''}`;
@@ -425,6 +427,7 @@ function sheet(k){
    <ul class="rows">${x.bp?`<li><span>매수가 ${mode==='pre'?'20:30':'시가'}</span><span class="num">$${x.bp.toFixed(2)}</span></li><li><span>매도가 ${mode==='pre'?'다음날 08:00':'종가'}</span><span class="num">${x.sp?'$'+x.sp.toFixed(2):'대기'}</span></li>`:''}<li><span>손익</span><span class="num ${x.pnl>0?'up':x.pnl<0?'dn':''}">${x.pnl==null?'-':won(x.pnl)}</span></li>
    <li><span>SOXL 그날</span><span class="num">${pc(x.lret)}</span></li><li><span>SOXS 그날</span><span class="num">${pc(x.sret)}</span></li>
    <li><span>SOXL 오를 확률</span><span class="num">${(x.prob*100).toFixed(0)}%</span></li>
+   ${(x.events||[]).length?`<li><span>일정</span><span>${x.events.map(esc).join(', ')}</span></li>`:''}
    <li><span>기록</span><span>${x.live?'실전 추천 (그날 보여 준 그대로)':'과거 데이터로 다시 계산'}</span></li></ul>
    ${r&&!x.live?`<h3 class="h" style="font-size:17px;margin:14px 0 0">판단 이유</h3><ul class="rows">${r}</ul>`:''}`;
   openSheet();
