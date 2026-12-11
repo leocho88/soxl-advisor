@@ -4,13 +4,15 @@ permissions: { contents: write }
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install -q pandas
-      - run: timeout 45m python experiments/news_fetch.py || true
+      - run: |
+          git fetch -q --depth 1 origin news-lab && git checkout FETCH_HEAD -- news || true
+          timeout 50m python experiments/news_fetch.py || true
       - run: |
           git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
           git checkout --orphan news-lab
