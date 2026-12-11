@@ -1,0 +1,20 @@
+name: news-lab-data
+on: { workflow_dispatch: {} }
+permissions: { contents: write }
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q pandas
+      - run: python experiments/news_fetch.py
+      - run: |
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git checkout --orphan news-lab
+          git rm -rqf --cached .
+          git add -f news
+          git commit -qm "news lab data $(date -u +%F_%H%M)"
+          git push -f origin news-lab
