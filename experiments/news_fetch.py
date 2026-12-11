@@ -2,7 +2,7 @@
 출력: news/<이름>_<mode>.csv (date_utc, value)
 요청 사이 6초 대기(GDELT 권장 속도).
 """
-import json, os, time, urllib.parse, urllib.request, datetime as dt
+import json, os, sys, time, urllib.parse, urllib.request, datetime as dt
 import pandas as pd
 
 Q = {
@@ -17,13 +17,13 @@ def windows():
     s = dt.date(2017, 1, 1)
     end = dt.date.today()
     while s < end:
-        e = min(s + dt.timedelta(days=90), end)
+        e = min(s + dt.timedelta(days=365), end)
         yield s, e
         s = e
 
 def get(q, mode, s, e):
     url = "https://api.gdeltproject.org/api/v2/doc/doc?" + urllib.parse.urlencode({
-        "query": q, "mode": mode, "format": "json", "timelineres": "day",
+        "query": q, "mode": mode, "format": "json",
         "startdatetime": s.strftime("%Y%m%d000000"), "enddatetime": e.strftime("%Y%m%d000000")})
     for k in range(4):
         try:
@@ -34,9 +34,10 @@ def get(q, mode, s, e):
                 for p in ser.get("data", []):
                     rows.append((p["date"][:8], p.get("value"), p.get("norm")))
                 break
+            print("ok", mode, s, len(rows), rows[:1], flush=True)
             return rows
         except Exception as ex:
-            print("retry", mode, s, ex); time.sleep(15 * (k + 1))
+            print("retry", mode, s, repr(ex)[:200], flush=True); time.sleep(10 * (k + 1))
     return []
 
 for name, q in Q.items():
@@ -47,4 +48,5 @@ for name, q in Q.items():
             time.sleep(6)
         df = pd.DataFrame(out, columns=["date", "value", "norm"]).drop_duplicates("date", keep="last")
         df.to_csv(f"news/{name}_{mode}.csv", index=False)
+        sys.stdout.flush()
         print(name, mode, len(df), df.head(2).values.tolist(), df.tail(2).values.tolist())
