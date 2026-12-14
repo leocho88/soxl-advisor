@@ -586,15 +586,15 @@ function cIn(o){
   (o.trades||[]).forEach(([t,p])=>{const a=ts(t),b=+p;if(a>0&&b>0)add.push([a,b])});
   (o.rec||[]).forEach(([t,p])=>{if(t>0&&p>0)add.push([t,+p])});
   if(o.pxlog!=null)cPx=o.pxlog;
-  if(add.length){const m=new Map(tpLoad().map(x=>[Math.floor(x[0]/60),x]));
-    add.filter(x=>sesOf(x[0])!=='closed').forEach(x=>m.set(Math.floor(x[0]/60),x));
+  if(add.length){const m=new Map(tpLoad().map(x=>[Math.floor(x[0]/30),x]));
+    add.filter(x=>sesOf(x[0])!=='closed').forEach(x=>m.set(Math.floor(x[0]/30),x));
     const now=Date.now()/1000;
-    try{localStorage.setItem('sx-tp',JSON.stringify([...m.values()].filter(x=>x[0]>now-5*86400).sort((a,b)=>a[0]-b[0]).slice(-4000)))}catch(e){}}
+    try{localStorage.setItem('sx-tp',JSON.stringify([...m.values()].filter(x=>x[0]>now-5*86400).sort((a,b)=>a[0]-b[0]).slice(-12000)))}catch(e){}}
   cErr=[o.yerr,o.terr].filter(Boolean).join(' · ');
   chart()}
 function cPoll(){if(!TB||!TB.chart)return;const y=!cY||Date.now()/1000-cYat>270;try{TB.chart(y)}catch(e){}}
 function cView(on){clearInterval(cTimer);cTimer=null;
-  if(!on)return;chart();cPoll();if(TB&&TB.chart)cTimer=setInterval(()=>{if(!document.hidden)cPoll()},60000)}
+  if(!on)return;chart();cPoll();if(TB&&TB.chart)cTimer=setInterval(()=>{if(!document.hidden)cPoll()},30000)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cTimer)cPoll()});
 function cSeries(){
   const y=cY||DATA.intraday||{t:[],c:[]},pts=y.t.map((t,i)=>({t,p:y.c[i],s:'y'}));
@@ -628,9 +628,9 @@ function chart(){
    <div class="small num">${kst(lastP.t).md} ${kst(lastP.t).hm} · ${src}${ref?` · 기준 종가 $${ref.toFixed(2)}`:''}</div>`:'<p class="small">시세를 불러오는 중이에요</p>';
   $('cLeg').innerHTML=['day','pre','reg','post'].map(k=>`<span><i style="background:${SES[k][1]}"></i>${SES[k][0]}</span>`).join('');
   const hasT=tpLoad().length>0;
-  $('cNote').textContent=!TB?'웹에선 마지막 계산 때까지의 시세만 보여요. 앱에서 열면 1분마다 새로 받아요.':
+  $('cNote').textContent=!TB?'웹에선 마지막 계산 때까지의 시세만 보여요. 앱에서 열면 30초마다 새로 받아요.':
     !TB.chart?'앱을 새 버전으로 업데이트하면 실시간으로 보여요.':
-    (tKeys()?(cPx===false?'주간거래 자동 기록이 꺼져 있어요. 화면을 켜 둔 동안만 쌓여요.':'주간거래는 야후에 없어서 토스 가격으로 채워요. 앱이 10분마다 기록하고, 화면을 켜 두면 1분마다 더해요.'):'주간거래 가격은 토스를 연결하면 보여요(야후엔 없어요).')+(cErr?' '+cErr:'');
+    (tKeys()?(cPx===false?'주간거래 자동 기록이 꺼져 있어요. 화면을 켜 둔 동안만 쌓여요.':'주간거래는 야후에 없어서 토스 가격으로 채워요. 앱이 30초마다 기록해요(알림이 떠 있는 동안).'):'주간거래 가격은 토스를 연결하면 보여요(야후엔 없어요).')+(cErr?' '+cErr:'');
   const pxb=$('cPxB');if(pxb){pxb.style.display=TB&&TB.pxlogToggle&&tKeys()&&cPx!=null?'':'none';pxb.textContent=`주간거래 자동 기록 ${cPx?'켜짐':'꺼짐'}`}
   // 그리기
   const W=sv.getBoundingClientRect().width||340,H=sv.getBoundingClientRect().height||240,pl=4,pr=52,pt=18,pb=22;

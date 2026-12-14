@@ -17,7 +17,7 @@ import org.json.JSONObject;
 
 /**
  * SOXL 장외 가격 기록(주문 없음). 야후에 없는 주간거래 시간(미국 동부 일~목 20:00~04:00)에
- * 10분마다 토스 현재가를 filesDir/soxl_px.jsonl 에 [초, 가격]으로 남겨 차트가 끊기지 않게 함.
+ * 30초마다(PxService, 실패 대비 10분 알람) 토스 현재가를 filesDir/soxl_px.jsonl 에 [초, 가격]으로 남겨 차트가 끊기지 않게 함.
  */
 final class PxLog {
     static final TimeZone ET = TimeZone.getTimeZone("America/New_York");
@@ -46,7 +46,7 @@ final class PxLog {
     static synchronized void add(Context c, long sec, double p) throws Exception {
         if (p <= 0) return;
         File f = file(c);
-        if (f.length() > 200_000) {      // 대략 5일치만 남김
+        if (f.length() > 400_000) {      // 대략 5일치만 남김
             List<String> all = lines(f), keep = new ArrayList<>();
             long cut = System.currentTimeMillis() / 1000 - 5 * 86400;
             for (String s : all) try { if (new JSONArray(s).getLong(0) >= cut) keep.add(s); } catch (Exception ignored) {}

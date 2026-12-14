@@ -428,7 +428,7 @@ final class Bridge {
         boolean on = !Auto.sp(act).getBoolean("pxlog", true);
         Auto.sp(act).edit().putBoolean("pxlog", on).apply();
         Auto.schedule(act);
-        emit("pxlog", ok(true, on ? "주간거래 가격을 10분마다 기록해요" : "주간거래 가격 기록을 껐어요"));
+        emit("pxlog", ok(true, on ? "주간거래 동안 30초마다 기록해요" : "주간거래 가격 기록을 껐어요"));
     }
 
     /** 토스 현재가 한 종목 (매도 지정가 안내용). 주문과 무관. */
