@@ -114,6 +114,12 @@ th{color:var(--g5);font-weight:500}th:first-child,td:first-child{text-align:left
 .why2 li b{color:var(--g9)}
 .btn.pri{background:var(--blue);color:#fff}
 .ck{display:flex;gap:10px;align-items:center;padding:10px 0;font-size:15px;border-top:1px solid var(--g2)}.ck input{width:20px;height:20px;accent-color:var(--blue)}
+.ses{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;border-radius:8px;padding:3px 8px;background:var(--g1);color:var(--g7)}
+.ses i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.cpx{font-size:30px;font-weight:700;line-height:1.2;margin:8px 0 2px}
+.cfig{position:relative;height:240px;margin-top:10px}.cfig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.cleg{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;color:var(--g7);margin-top:10px}.cleg span{display:inline-flex;align-items:center;gap:5px}.cleg i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.seg{display:flex;gap:4px;background:var(--g1);border-radius:10px;padding:3px}.seg button{font:inherit;font-size:13px;font-weight:600;border:0;background:none;color:var(--g7);min-height:32px;padding:0 12px;border-radius:8px;cursor:pointer}.seg button[aria-pressed=true]{background:var(--card);color:var(--g9);box-shadow:0 1px 3px #0000001a}
 .foot{text-align:center;font-size:13px;color:var(--g5);padding:8px 24px}
 .dim{position:fixed;inset:0;background:#0007;display:none;z-index:9}
 .dim.on{display:block}
@@ -141,6 +147,16 @@ th{color:var(--g5);font-weight:500}th:first-child,td:first-child{text-align:left
         <div class="nav"><button id="prev" aria-label="이전 달">‹</button><span id="mon" class="num"></span><button id="next" aria-label="다음 달">›</button></div></div>
       <div class="cal" id="cal"></div>
       <div class="msum" id="msum"></div>
+    </section>
+  </div>
+
+  <div class="view" id="v-chart">
+    <section class="card">
+      <div class="calh"><h2 class="h">SOXL 24시간</h2><div class="seg" id="cRange"><button data-r="1" aria-pressed="true">1일</button><button data-r="3" aria-pressed="false">3일</button></div></div>
+      <div id="cHead"></div>
+      <div class="cfig"><svg id="csvg" role="img" aria-label="SOXL 24시간 가격 차트"></svg></div>
+      <div class="cleg" id="cLeg"></div>
+      <p class="small" id="cNote" style="margin:10px 0 0"></p>
     </section>
   </div>
 
@@ -194,6 +210,7 @@ th{color:var(--g5);font-weight:500}th:first-child,td:first-child{text-align:left
 
 <nav class="nb" aria-label="메뉴"><div>
   <button data-v="home" aria-current="page"><i>⌂</i>홈</button>
+  <button data-v="chart"><i>∿</i>차트</button>
   <button data-v="acct"><i>$</i>내 계좌</button>
   <button data-v="jour"><i>✎</i>일지</button>
   <button data-v="stat"><i>▤</i>성적</button>
@@ -306,6 +323,7 @@ function tSync(s){
   if(n){jSave(all);journal();toast(`자동매매 ${n}건을 매매일지에 기록했어요`)}
 }
 window.tossEvt=(k,o)=>{
+  if(k==='chart'){cIn(o);return}
   if(o&&o.msg)toast(o.msg);
   if(k==='holdings'&&o.ok&&o.items){
     const it=o.items.filter(x=>+x.qty>0).sort((a,b)=>b.qty*b.last-a.qty*a.last)[0];
@@ -534,10 +552,100 @@ function render(){
   $('foot').textContent=`${DATA.generated} 업데이트 · 참고용 신호이며 투자 권유가 아니에요`;
   today();order();toss();advise();trust();journal();cal();eq();yr();
 }
-function go(v){if(!['home','acct','jour','stat'].includes(v))v='home';
+
+// ---- SOXL 24시간 차트: 주간거래·프리·정규·애프터 ----
+const SES={day:['주간거래','#8b5cf6'],pre:['프리마켓','#f08c00'],reg:['정규장','#0ca678'],post:['애프터마켓','#15aabf'],closed:['휴장','#adb5bd']};
+const etF=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',weekday:'short'});
+const kF=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Seoul',hourCycle:'h23',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+const parts=(f,ts)=>Object.fromEntries(f.formatToParts(new Date(ts*1000)).map(x=>[x.type,x.value]));
+const WD={Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6};
+function etp(ts){const p=parts(etF,ts);return {date:`${p.year}-${p.month}-${p.day}`,h:+p.hour,mi:+p.minute,wd:WD[p.weekday]}}
+const kst=ts=>{const p=parts(kF,ts);return {md:`${p.month}/${p.day}`,hm:`${p.hour}:${p.minute}`,h:+p.hour}};
+// 미국 동부 기준. 주간거래 일~목 20:00~04:00, 프리 04:00~09:30, 정규 09:30~16:00, 애프터 16:00~20:00 (휴일은 무시)
+function sesOf(ts){const p=etp(ts),m=p.h*60+p.mi,w=p.wd;
+  if(w===6||(w===0&&m<1200)||(w===5&&m>=1200))return 'closed';
+  return m<240?'day':m<570?'pre':m<960?'reg':m<1200?'post':'day'}
+let cR=1,cTimer=null,cYat=0,cY=null,cErr='';
+const tpLoad=()=>{try{return JSON.parse(localStorage.getItem('sx-tp')||'[]')}catch(e){return []}};
+function cIn(o){
+  if(o.yahoo&&o.yahoo.t&&o.yahoo.t.length){cY=o.yahoo;cYat=Date.now()/1000}
+  if(o.toss&&o.toss.p>0&&sesOf(o.toss.at||Date.now()/1000)!=='closed'){const a=tpLoad(),now=o.toss.at||Date.now()/1000;
+    if(!a.length||now-a[a.length-1][0]>=50)a.push([now,o.toss.p]);
+    try{localStorage.setItem('sx-tp',JSON.stringify(a.filter(x=>x[0]>now-4*86400).slice(-3000)))}catch(e){}}
+  cErr=[o.yerr,o.terr].filter(Boolean).join(' · ');
+  chart()}
+function cPoll(){if(!TB||!TB.chart)return;const y=!cY||Date.now()/1000-cYat>270;try{TB.chart(y)}catch(e){}}
+function cView(on){clearInterval(cTimer);cTimer=null;
+  if(!on)return;chart();cPoll();if(TB&&TB.chart)cTimer=setInterval(()=>{if(!document.hidden)cPoll()},60000)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cTimer)cPoll()});
+function cSeries(){
+  const y=cY||DATA.intraday||{t:[],c:[]},pts=y.t.map((t,i)=>({t,p:y.c[i],s:'y'}));
+  const yt=new Set(pts.map(x=>Math.floor(x.t/600)));
+  tpLoad().forEach(([t,p])=>{if(!yt.has(Math.floor(t/600))&&!yt.has(Math.floor(t/600)-1))pts.push({t,p,s:'t'})});
+  return pts.sort((a,b)=>a.t-b.t)}
+function chart(){
+  const sv=$('csvg');if(!sv)return;
+  const pts=cSeries(),lastT=pts.length?pts[pts.length-1].t:0;let now=Math.max(Date.now()/1000,lastT);
+  const ST=300,need=cR*86400;
+  // 시세가 오래됐으면(웹·주말) 마지막 시세 시각에서 끝냄
+  if(lastT&&now-lastT>need/2)now=lastT+1800;
+  // 열린 시간 기준으로 1일/3일 거슬러 올라가며 구간(세션) 나누기, 주말은 좁게 접음
+  let end=Math.ceil(now/ST)*ST,t=end,open=0;const runs=[];
+  while(open<need&&t>end-10*86400){const s=sesOf(t-ST);if(s!=='closed')open+=ST;
+    const r=runs[0];if(r&&r.s===s)r.a=t-ST;else runs.unshift({a:t-ST,b:t,s});t-=ST}
+  if(runs.length&&runs[0].s==='closed')runs.shift();
+  const start=runs.length?runs[0].a:end-need;let acc=0;
+  runs.forEach(r=>{r.o=acc;r.L=r.s==='closed'?Math.min(r.b-r.a,5400):r.b-r.a;acc+=r.L});
+  const X=ts=>{for(const r of runs)if(ts<r.b)return r.o+(ts<r.a?0:(ts-r.a)/(r.b-r.a)*r.L);return acc};
+  const vis=pts.filter(x=>x.t>=start);
+  // 기준 종가: 지금이 정규장이면 전날 정규장 종가, 아니면 가장 최근 정규장 종가
+  const regs=pts.filter(x=>sesOf(x.t)==='reg'),lastP=pts[pts.length-1];
+  let ref=null;if(regs.length&&lastP){const lr=regs[regs.length-1],ld=etp(lr.t).date;
+    if(sesOf(lastP.t)==='reg'&&etp(lastP.t).date===ld){const pr=regs.filter(x=>etp(x.t).date<ld);ref=pr.length?pr[pr.length-1].p:null}else ref=lr.p}
+  // 머리말
+  const cs=sesOf(Date.now()/1000),ch=lastP&&ref?(lastP.p/ref-1)*100:null,cl=ch==null?'':ch>=0?'up':'dn';
+  const src=!lastP?'':lastP.s==='t'?'토스 현재가':cY?'야후 5분봉':'마지막 계산 때 시세';
+  $('cHead').innerHTML=lastP?`<span class="ses"><i style="background:${SES[cs][1]}"></i>지금 ${SES[cs][0]}</span>
+   <div class="cpx num">$${lastP.p.toFixed(2)} <span class="${cl}" style="font-size:17px">${ch==null?'':`${ch>=0?'+':''}${ch.toFixed(2)}%`}</span></div>
+   <div class="small num">${kst(lastP.t).md} ${kst(lastP.t).hm} · ${src}${ref?` · 기준 종가 $${ref.toFixed(2)}`:''}</div>`:'<p class="small">시세를 불러오는 중이에요</p>';
+  $('cLeg').innerHTML=['day','pre','reg','post'].map(k=>`<span><i style="background:${SES[k][1]}"></i>${SES[k][0]}</span>`).join('');
+  const hasT=tpLoad().length>0;
+  $('cNote').textContent=!TB?'웹에선 마지막 계산 때까지의 시세만 보여요. 앱에서 열면 1분마다 새로 받아요.':
+    !TB.chart?'앱을 새 버전으로 업데이트하면 실시간으로 보여요.':
+    (tKeys()?'주간거래 가격은 토스 현재가로, 이 화면을 켜 둔 동안 1분마다 쌓여요.':'주간거래 가격은 토스를 연결하면 보여요(야후엔 없어요).')+(cErr?' '+cErr:'');
+  // 그리기
+  const W=sv.getBoundingClientRect().width||340,H=sv.getBoundingClientRect().height||240,pl=4,pr=52,pt=18,pb=22;
+  sv.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  if(!vis.length){sv.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="13" fill="var(--g5)">이 구간엔 시세가 없어요</text>`;return}
+  let lo=Math.min(...vis.map(x=>x.p)),hi=Math.max(...vis.map(x=>x.p));if(ref){lo=Math.min(lo,ref);hi=Math.max(hi,ref)}
+  const pad=(hi-lo)*.08||hi*.01;lo-=pad;hi+=pad;
+  const sx=ts=>pl+X(ts)/acc*(W-pl-pr),sy=p=>pt+(hi-p)/(hi-lo)*(H-pt-pb);
+  let g='';
+  runs.forEach(r=>{const x1=sx(r.a),x2=sx(r.b),c=SES[r.s][1];
+    g+=`<rect x="${x1}" y="${pt}" width="${Math.max(0,x2-x1)}" height="${H-pt-pb}" fill="${c}" opacity="${r.s==='closed'?.12:.09}"/>`;
+    if(x2-x1>34)g+=`<text x="${(x1+x2)/2}" y="${pt-5}" text-anchor="middle" font-size="10" font-weight="600" fill="${c}">${r.s==='closed'?'휴장':SES[r.s][0].replace('마켓','')}</text>`});
+  // 가로 눈금 3개
+  for(let i=0;i<3;i++){const v=lo+(hi-lo)*(i+.5)/3,yy=sy(v);g+=`<line x1="${pl}" x2="${W-pr}" y1="${yy}" y2="${yy}" stroke="var(--g2)"/><text x="${W-pr+6}" y="${yy+4}" font-size="11" fill="var(--g5)" class="num">${v.toFixed(2)}</text>`}
+  if(ref){const yy=sy(ref);g+=`<line x1="${pl}" x2="${W-pr}" y1="${yy}" y2="${yy}" stroke="var(--g5)" stroke-dasharray="3 3"/>`}
+  // KST 시각 눈금
+  const step=cR===1?4:12;let lastX=-99;
+  for(let ts=Math.ceil(start/3600)*3600;ts<=end;ts+=3600){const k=kst(ts);if(k.h%step||sesOf(ts)==='closed')continue;const xx=sx(ts);if(xx-lastX<40)continue;lastX=xx;
+    g+=`<text x="${xx}" y="${H-6}" text-anchor="middle" font-size="10" fill="var(--g5)" class="num">${k.h===0||cR>1&&k.h<step?k.md:k.h+'시'}</text>`}
+  // 선: 세션마다 색, 10분 넘게 비면 끊음
+  let seg=[],cur=null,prev=null;
+  vis.forEach(x=>{const s=sesOf(x.t);if(!cur||s!==cur.s||x.t-prev.t>(x.s==='t'||prev.s==='t'?3900:900)){if(cur&&prev&&s!==cur.s&&x.t-prev.t<=900)cur.d+=` L${sx(x.t).toFixed(1)},${sy(x.p).toFixed(1)}`;cur={s,d:`M${sx(x.t).toFixed(1)},${sy(x.p).toFixed(1)}`};seg.push(cur)}else cur.d+=` L${sx(x.t).toFixed(1)},${sy(x.p).toFixed(1)}`;prev=x});
+  seg.forEach(q=>g+=`<path d="${q.d}" fill="none" stroke="${SES[q.s][1]}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`);
+  vis.filter(x=>x.s==='t').forEach(x=>g+=`<circle cx="${sx(x.t)}" cy="${sy(x.p)}" r="2" fill="${SES[sesOf(x.t)][1]}"/>`);
+  const lx=sx(lastP.t),ly=sy(lastP.p),lc=SES[sesOf(lastP.t)][1];
+  g+=`<circle cx="${lx}" cy="${ly}" r="4.5" fill="${lc}" stroke="var(--card)" stroke-width="2"/>`;
+  g+=`<rect x="${W-pr+2}" y="${ly-10}" width="${pr-2}" height="20" rx="6" fill="${lc}"/><text x="${W-pr/2+1}" y="${ly+4}" text-anchor="middle" font-size="11" font-weight="700" fill="#fff" class="num">${lastP.p.toFixed(2)}</text>`;
+  sv.innerHTML=g}
+$('cRange').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;cR=+b.dataset.r;$('cRange').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));chart()});
+new ResizeObserver(()=>{if($('v-chart').classList.contains('on'))chart()}).observe($('csvg'));
+function go(v){if(!['home','chart','acct','jour','stat'].includes(v))v='home';
   document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
   document.querySelectorAll('.nb button').forEach(b=>b.dataset.v===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
-  if(location.hash.slice(1)!==v)history.replaceState(null,'','#'+v);window.scrollTo(0,0);if(v==='stat')eq()}
+  if(location.hash.slice(1)!==v)history.replaceState(null,'','#'+v);window.scrollTo(0,0);if(v==='stat')eq();cView(v==='chart')}
 document.querySelector('.nb').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)go(b.dataset.v)});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)go(b.dataset.go)});
 const setMode=m=>{mode=m;ym=null;try{localStorage.setItem('sx-mode',m)}catch(e){}render()};

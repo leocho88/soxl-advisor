@@ -357,4 +357,54 @@ final class Bridge {
             });
         });
     }
+
+    // ---------------- 24시간 차트 ----------------
+    /** 야후 5분봉(프리·정규·애프터, 지연)과 토스 현재가(키가 있으면, 주간거래 포함)를 받아 화면에 넘김. 주문과 무관. */
+    @JavascriptInterface
+    public void chart(boolean withYahoo) {
+        if (!allowed) return;
+        bg("chart", () -> {
+            JSONObject r = ok(true, "");
+            if (withYahoo) {
+                try {
+                    java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(
+                        "https://query1.finance.yahoo.com/v8/finance/chart/SOXL?interval=5m&range=5d&includePrePost=true&t="
+                        + System.currentTimeMillis()).openConnection();
+                    h.setConnectTimeout(10000); h.setReadTimeout(15000); h.setUseCaches(false);
+                    h.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124 Mobile Safari/537.36");
+                    if (h.getResponseCode() != 200) throw new Exception("HTTP " + h.getResponseCode());
+                    JSONObject res = new JSONObject(Toss.readAll(h.getInputStream()))
+                        .getJSONObject("chart").getJSONArray("result").getJSONObject(0);
+                    JSONArray ts = res.optJSONArray("timestamp");
+                    JSONArray cl = res.getJSONObject("indicators").getJSONArray("quote").getJSONObject(0).optJSONArray("close");
+                    JSONArray t = new JSONArray(), c = new JSONArray();
+                    if (ts != null && cl != null) for (int i = 0; i < ts.length(); i++) {
+                        if (cl.isNull(i)) continue;
+                        t.put(ts.getLong(i)); c.put(Math.round(cl.getDouble(i) * 1000) / 1000.0);
+                    }
+                    JSONObject y = new JSONObject();
+                    y.put("t", t); y.put("c", c); y.put("src", "yahoo");
+                    r.put("yahoo", y);
+                } catch (Exception e) { r.put("yerr", "야후 시세 실패: " + e.getMessage()); }
+            }
+            if (Sec.hasKeys(act)) {
+                try {
+                    JSONArray a = new Toss(act).pricesRaw("SOXL");
+                    for (int i = 0; i < a.length(); i++) {
+                        JSONObject x = a.getJSONObject(i);
+                        if (!x.has("lastPrice")) continue;
+                        JSONObject tp = new JSONObject();
+                        tp.put("p", Double.parseDouble(x.getString("lastPrice")));
+                        tp.put("at", System.currentTimeMillis() / 1000);
+                        // 응답에 시각·세션 필드가 있으면 같이 넘김(필드명 미확인 → 있는 것만)
+                        for (String k : new String[]{"tradedAt", "timestamp", "updatedAt", "marketSession", "session", "tradingSession"})
+                            if (x.has(k)) tp.put(k, x.get(k));
+                        r.put("toss", tp);
+                        break;
+                    }
+                } catch (Exception e) { r.put("terr", "토스 현재가 실패: " + e.getMessage()); }
+            }
+            emit("chart", r);
+        });
+    }
 }

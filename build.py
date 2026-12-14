@@ -222,6 +222,18 @@ def summarize(days, since=None, until=None):
             "mdd": round(float((eq - np.maximum.accumulate(eq)).min()), 1)}
 
 
+def intraday(days=5):
+    """차트 탭 예비 데이터: SOXL 5분봉(프리·정규·애프터) 최근 며칠. 앱에선 실시간으로 다시 받음."""
+    try:
+        h = pd.read_csv(os.path.join(E.DATA, "m5m_SOXL.csv"), index_col=0)
+        h.index = pd.to_datetime(h.index, utc=True)
+        h = h[h.index >= h.index[-1] - pd.Timedelta(days=days)].dropna(subset=["Close"])
+        return {"src": "yahoo", "t": [int(x.timestamp()) for x in h.index], "c": [round(float(v), 3) for v in h["Close"]]}
+    except Exception as e:  # noqa
+        print("차트 데이터 생략:", e)
+        return None
+
+
 def main():
     session = E.target_session()
     F, fp, fr = E.build_frame(session)
@@ -256,7 +268,7 @@ def main():
         quote["krw"] = round(float(fx["Close"].iloc[-1]), 1)
     except Exception as e:  # noqa
         print("시세 정보 생략:", e)
-    out = {"session": session.strftime("%Y-%m-%d"), "quote": quote, "generated": pd.Timestamp.now(tz="Asia/Seoul").strftime("%Y-%m-%d %H:%M"),
+    out = {"session": session.strftime("%Y-%m-%d"), "quote": quote, "intraday": intraday(), "generated": pd.Timestamp.now(tz="Asia/Seoul").strftime("%Y-%m-%d %H:%M"),
            "thresh": THRESH, "strong": STRONG, "holdout": HOLDOUT, "cost": E.COST, "stake": E.STAKE, "modes": {}}
     EVENTS = load_events(F.index)
     for mode, feats in (("pre", fp), ("reg", fr)):
