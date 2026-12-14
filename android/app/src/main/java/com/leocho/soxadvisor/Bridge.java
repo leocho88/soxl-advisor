@@ -407,4 +407,21 @@ final class Bridge {
             emit("chart", r);
         });
     }
+
+    /** 토스 현재가 한 종목 (매도 지정가 안내용). 주문과 무관. */
+    @JavascriptInterface
+    public void price(String sym) {
+        if (!allowed || !Sec.hasKeys(act)) return;
+        final String s = sym == null ? "" : sym.toUpperCase(Locale.US);
+        if (!s.equals("SOXL") && !s.equals("SOXS")) return;
+        new Thread(() -> {
+            JSONObject r = new JSONObject();
+            try {
+                r.put("sym", s);
+                r.put("p", new Toss(act).lastPrice(s));
+                r.put("at", System.currentTimeMillis() / 1000);
+            } catch (Exception e) { try { r.put("err", true); } catch (Exception ignored) {} }
+            emit("price", r);
+        }).start();
+    }
 }

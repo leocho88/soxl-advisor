@@ -267,18 +267,22 @@ function order(){
   const t=last(),q=DATA.quote||{},pre=mode==='pre',ds=M().days,prev=ds[ds.length-2];
   const cap=parseFloat($('iCap').value)||0,amt=cap?cap*(Math.min(100,parseFloat($('iPct').value)||20))/100:DATA.stake;
   let h='';
-  // 1) 아직 안 판 어제 포지션 (20:30 방식)
+  // 1) 아직 안 판 어제 포지션 (20:30 방식). 앱에선 토스 현재가로 매도 지정가를 다시 계산
   if(pre&&prev&&prev.pick!=='관망'&&prev.pnl==null&&q[prev.pick]){
-    const x=q[prev.pick];
-    h+=`<div class="px"><div><div class="t">어제 산 ${prev.pick} · 08:00 매도</div><div class="pv num">$${(x.price*0.995).toFixed(2)} <small>이상</small></div></div></div>
-     <p class="small sl"><span>${esc(x.time)} $${x.price.toFixed(2)} −0.5%</span>${tKeys()?`<button class="mini" data-to="${prev.pick}|SELL|${(x.price*0.995).toFixed(2)}|${$('iTk').value===prev.pick?Math.floor(+$('iQty').value||0)||'':''}" >토스로 매도</button>`:''}</p>`;
+    const lv=LIVE[prev.pick],x=lv&&Date.now()/1000-lv.at<600?{price:lv.p,time:'토스 '+kst(lv.at).hm}:q[prev.pick],sp=x.price*0.995;
+    livePx(prev.pick);
+    h+=`<div class="px"><div><div class="t">어제 산 ${prev.pick} · 08:00 매도 지정가</div><div class="pv num">$${sp.toFixed(2)} <small>이상</small></div></div></div>
+     <p class="small sl"><span>${esc(x.time)} $${x.price.toFixed(2)} −0.5%</span>${tKeys()?`<button class="mini" data-to="${prev.pick}|SELL|${sp.toFixed(2)}|${$('iTk').value===prev.pick?Math.floor(+$('iQty').value||0)||'':''}" >토스로 매도</button>`:''}</p>
+     <p class="small" style="margin:4px 2px 0">${lv?'1분마다 토스 현재가로 다시 계산해요.':'08:00 직전 현재가 −0.5%로 다시 맞추세요.'} 안 팔리면 30분 뒤 −1%로 다시 내세요.</p>`;
   }
   // 2) 오늘 밤 매수
   const x=q[t.pick];
   if(t.pick!=='관망'&&x){
     const lim=x.price*1.005,qty=Math.floor(amt/lim);
     h+=`<div class="px"><div><div class="t">${pre?'20:30':'개장 직후'} 매수 지정가</div><div class="pv num ${K(t.pick)==='L'?'up':'dn'}">$${lim.toFixed(2)} <small>이하</small></div></div><div style="text-align:right"><div class="t">${usd0(amt)}</div><div class="pv num">${qty}주</div></div></div>
-     <p class="small sl"><span>${esc(x.time)} $${x.price.toFixed(2)} +0.5% · ${pre?'내일 08:00':'마감 직전'} 매도</span>${tKeys()&&qty>0?`<button class="mini" style="background:var(--blue);color:#fff" data-to="${t.pick}|BUY|${lim.toFixed(2)}|${qty}">토스로 매수</button>`:''}</p>`;
+     <p class="small sl"><span>${esc(x.time)} $${x.price.toFixed(2)} +0.5%</span>${tKeys()&&qty>0?`<button class="mini" style="background:var(--blue);color:#fff" data-to="${t.pick}|BUY|${lim.toFixed(2)}|${qty}">토스로 매수</button>`:''}</p>
+     <div class="px"><div><div class="t">${pre?'내일 08:00':'마감 5분 전'} 매도 지정가</div><div class="pv num">$${(x.price*(pre?0.995:0.997)).toFixed(2)} <small>이상</small></div></div><div style="text-align:right"><div class="t">기준</div><div class="num" style="font-weight:600">그때 현재가 ${pre?'−0.5%':'−0.3%'}</div></div></div>
+     <p class="small" style="margin:4px 2px 0">지금 가격 기준이에요. ${pre?'08:00은 애프터마켓이라 시장가가 안 되니, 직전 현재가로 다시 맞추세요.':'정규장이라 시장가도 돼요.'} 더 높은 매수호가가 있으면 그 값에 팔려요.</p>`;
   }
   if(t.pick!=='관망'&&x){
     const ws=M().days.filter(d=>d.pnl!=null&&d.pick!=='관망').map(d=>d.pick==='SOXL'?d.lret:d.sret).filter(v=>v!=null);
@@ -290,6 +294,10 @@ function order(){
   $('order').style.display=h?'':'none';$('order').innerHTML=h;
 }
 
+// 토스 현재가(앱, 키 있을 때) — 매도 지정가 안내용, 종목마다 1분에 한 번만
+const LIVE={},LREQ={};
+function livePx(sym){if(!TB||!TB.price||!tKeys())return;const n=Date.now();if(LREQ[sym]&&n-LREQ[sym]<60000)return;LREQ[sym]=n;try{TB.price(sym)}catch(e){}}
+setInterval(()=>{if(!document.hidden&&$('v-home').classList.contains('on')&&Object.keys(LREQ).length)order()},60000);
 // ---- 토스증권 연결 (안드로이드 앱에서만) ----
 const TB=window.TossBridge;
 const tInfo=()=>{try{return JSON.parse(TB.info())}catch(e){return {}}};
@@ -324,6 +332,7 @@ function tSync(s){
 }
 window.tossEvt=(k,o)=>{
   if(k==='chart'){cIn(o);return}
+  if(k==='price'){if(o&&o.p>0){LIVE[o.sym]={p:o.p,at:o.at};order()}return}
   if(o&&o.msg)toast(o.msg);
   if(k==='holdings'&&o.ok&&o.items){
     const it=o.items.filter(x=>+x.qty>0).sort((a,b)=>b.qty*b.last-a.qty*a.last)[0];
