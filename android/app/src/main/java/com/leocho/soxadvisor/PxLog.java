@@ -4,7 +4,9 @@ import android.content.Context;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
+import java.io.BufferedReader;
+import java.io.FileInputStream;
+import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
@@ -45,10 +47,12 @@ final class PxLog {
         if (p <= 0) return;
         File f = file(c);
         if (f.length() > 200_000) {      // 대략 5일치만 남김
-            List<String> all = Files.readAllLines(f.toPath(), StandardCharsets.UTF_8), keep = new ArrayList<>();
+            List<String> all = lines(f), keep = new ArrayList<>();
             long cut = System.currentTimeMillis() / 1000 - 5 * 86400;
             for (String s : all) try { if (new JSONArray(s).getLong(0) >= cut) keep.add(s); } catch (Exception ignored) {}
-            Files.write(f.toPath(), keep, StandardCharsets.UTF_8);
+            try (FileOutputStream o = new FileOutputStream(f, false)) {
+                for (String k : keep) o.write((k + "\n").getBytes(StandardCharsets.UTF_8));
+            }
         }
         try (FileOutputStream o = new FileOutputStream(f, true)) {
             o.write(("[" + sec + "," + p + "]\n").getBytes(StandardCharsets.UTF_8));
@@ -61,13 +65,22 @@ final class PxLog {
         add(c, System.currentTimeMillis() / 1000, p);
     }
 
+    private static List<String> lines(File f) throws Exception {
+        List<String> a = new ArrayList<>();
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(f), StandardCharsets.UTF_8))) {
+            String s;
+            while ((s = r.readLine()) != null) if (!s.isEmpty()) a.add(s);
+        }
+        return a;
+    }
+
     static JSONArray read(Context c) {
         JSONArray a = new JSONArray();
         File f = file(c);
         if (!f.exists()) return a;
         try {
             long cut = System.currentTimeMillis() / 1000 - 5 * 86400;
-            for (String s : Files.readAllLines(f.toPath(), StandardCharsets.UTF_8)) {
+            for (String s : lines(f)) {
                 try { JSONArray x = new JSONArray(s); if (x.getLong(0) >= cut) a.put(x); } catch (Exception ignored) {}
             }
         } catch (Exception ignored) {}

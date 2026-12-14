@@ -417,7 +417,6 @@ final class Bridge {
             }
             r.put("rec", PxLog.read(act));
             r.put("pxlog", Auto.sp(act).getBoolean("pxlog", true));
-            }
             emit("chart", r);
         });
     }
