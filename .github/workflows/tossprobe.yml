@@ -1,0 +1,29 @@
+name: toss-chart-probe
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 토스 웹 차트(비공식, 로그인 없음) 응답 확인
+        run: |
+          mkdir out && cd out
+          curl -s -X POST https://wts-info-api.tossinvest.com/api/v2/search-all/wts-auto-complete -H 'content-type: application/json' -H 'accept: application/json' -d '{"query":"SOXL","sections":[{"type":"PRODUCT"}]}' > search.json
+          CODE=$(python3 -c "import json;d=json.load(open('search.json'));its=d['result'][0]['data']['items'];print([i.get('productCode') or i.get('code') for i in its if (i.get('symbol') or '').upper()=='SOXL'][0])")
+          echo "code=$CODE" | tee code.txt
+          curl -s "https://wts-info-api.tossinvest.com/api/v1/c-chart/us-s/$CODE/min:1?count=300&useAdjustedRate=true" > m1.json
+          NEXT=$(python3 -c "import json;print(json.load(open('m1.json'))['result'].get('nextDateTime',''))")
+          curl -s "https://wts-info-api.tossinvest.com/api/v1/c-chart/us-s/$CODE/min:1?count=300&useAdjustedRate=true&from=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" "$NEXT")" > m1b.json
+          python3 - <<'PY'
+          import json
+          for f in ['m1.json','m1b.json']:
+              c=json.load(open(f))['result']['candles']
+              print(f,len(c),c[0],c[-1])
+              print(sorted({x.get('sessionType') for x in c}))
+          PY
+      - run: |
+          cd out
+          git init -q -b probe && git add . && git -c user.name=bot -c user.email=actions@users.noreply.github.com commit -qm probe
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" probe
