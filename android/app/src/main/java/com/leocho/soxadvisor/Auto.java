@@ -131,6 +131,8 @@ final class Auto {
             boolean want = k.equals("N") ? nt : k.startsWith("D") ? dl : on;
             if (want) setAlarm(c, k, nextTime(k)); else am.cancel(pi(c, k));
         }
+        if (sp(c).getBoolean("pxlog", true) && Sec.hasKeys(c)) setAlarm(c, "P", PxLog.next(System.currentTimeMillis()));
+        else am.cancel(pi(c, "P"));
         if (!nt) am.cancel(pi(c, "N2"));
         if (!on) am.cancel(pi(c, "B2"));
         if (on) sp(c).edit().putString("next", fmt("MM/dd HH:mm", nextTime("B"))).apply();
@@ -185,6 +187,11 @@ final class Auto {
     static void run(Context c, String kind, boolean force) {
         try {
             if (kind.startsWith("N")) { signalNotify(c, kind); return; }
+            if (kind.equals("P")) {
+                if (!sp(c).getBoolean("pxlog", true)) return;
+                try { PxLog.record(c); } catch (Exception e) { /* 다음 회차에 다시 */ }
+                return;
+            }
             if (kind.startsWith("D")) {
                 if (!force && !sp(c).getBoolean("daylog", false)) return;
                 try { DayLog.record(c, kind); } catch (Exception e) { log(c, "주간거래 기록 실패: " + (e instanceof Toss.Err ? ((Toss.Err) e).friendly() : String.valueOf(e.getMessage()))); }
@@ -406,7 +413,8 @@ final class Auto {
             if (!a.startsWith("sx.")) return;
             String kind = a.substring(3);
             Context app = c.getApplicationContext();
-            if (!kind.equals("B2") && !kind.equals("N2")) setAlarm(app, kind, nextTime(kind));       // 다음 회차 먼저 예약
+            if (kind.equals("P")) setAlarm(app, kind, PxLog.next(System.currentTimeMillis()));
+            else if (!kind.equals("B2") && !kind.equals("N2")) setAlarm(app, kind, nextTime(kind));       // 다음 회차 먼저 예약
             PendingResult pr = goAsync();
             new Thread(() -> { try { run(app, kind, false); } finally { pr.finish(); } }).start();
         }

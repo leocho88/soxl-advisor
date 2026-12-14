@@ -165,6 +165,15 @@ final class Toss {
         throw new Err("no-price", sym + " 현재가를 받지 못했어요");
     }
 
+    /** 최근 체결(최대 50건, 최신순 추정). 필드: price, volume, timestamp */
+    JSONArray trades(String sym) throws Exception {
+        Object r = call("GET", "/api/v1/trades?symbol=" + sym + "&count=50", null, false);
+        if (r instanceof JSONArray) return (JSONArray) r;
+        JSONObject o = (JSONObject) r;
+        for (String k : new String[]{"trades", "items"}) { JSONArray a = o.optJSONArray(k); if (a != null) return a; }
+        return new JSONArray();
+    }
+
     /** 시세 원본(여러 종목, 쉼표 구분). 응답 항목 그대로 돌려줌 — 주간거래 기록용 */
     JSONArray pricesRaw(String csv) throws Exception {
         Object r = call("GET", "/api/v1/prices?symbols=" + csv, null, false);

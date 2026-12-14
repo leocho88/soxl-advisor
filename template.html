@@ -157,6 +157,7 @@ th{color:var(--g5);font-weight:500}th:first-child,td:first-child{text-align:left
       <div class="cfig"><svg id="csvg" role="img" aria-label="SOXL 24시간 가격 차트"></svg></div>
       <div class="cleg" id="cLeg"></div>
       <p class="small" id="cNote" style="margin:10px 0 0"></p>
+      <button class="mini" id="cPxB" style="display:none;margin-top:8px" onclick="window.TossBridge&&TossBridge.pxlogToggle()"></button>
     </section>
   </div>
 
@@ -332,6 +333,7 @@ function tSync(s){
 }
 window.tossEvt=(k,o)=>{
   if(k==='chart'){cIn(o);return}
+  if(k==='pxlog'){if(o.msg)toast(o.msg);cPx=!cPx;chart();return}
   if(k==='price'){if(o&&o.p>0){LIVE[o.sym]={p:o.p,at:o.at};order()}return}
   if(o&&o.msg)toast(o.msg);
   if(k==='holdings'&&o.ok&&o.items){
@@ -574,13 +576,20 @@ const kst=ts=>{const p=parts(kF,ts);return {md:`${p.month}/${p.day}`,hm:`${p.hou
 function sesOf(ts){const p=etp(ts),m=p.h*60+p.mi,w=p.wd;
   if(w===6||(w===0&&m<1200)||(w===5&&m>=1200))return 'closed';
   return m<240?'day':m<570?'pre':m<960?'reg':m<1200?'post':'day'}
-let cR=1,cTimer=null,cYat=0,cY=null,cErr='';
+let cR=1,cTimer=null,cYat=0,cY=null,cErr='',cPx=null;
 const tpLoad=()=>{try{return JSON.parse(localStorage.getItem('sx-tp')||'[]')}catch(e){return []}};
 function cIn(o){
   if(o.yahoo&&o.yahoo.t&&o.yahoo.t.length){cY=o.yahoo;cYat=Date.now()/1000}
-  if(o.toss&&o.toss.p>0&&sesOf(o.toss.at||Date.now()/1000)!=='closed'){const a=tpLoad(),now=o.toss.at||Date.now()/1000;
-    if(!a.length||now-a[a.length-1][0]>=50)a.push([now,o.toss.p]);
-    try{localStorage.setItem('sx-tp',JSON.stringify(a.filter(x=>x[0]>now-4*86400).slice(-3000)))}catch(e){}}
+  // 토스: 지금 현재가 + 최근 체결 50건 + 앱이 10분마다 남긴 기록 → 분 단위로 합쳐 저장
+  const add=[];const ts=v=>typeof v==='number'?(v>1e12?v/1000:v):Date.parse(v)/1000;
+  if(o.toss&&o.toss.p>0)add.push([o.toss.at||Date.now()/1000,o.toss.p]);
+  (o.trades||[]).forEach(([t,p])=>{const a=ts(t),b=+p;if(a>0&&b>0)add.push([a,b])});
+  (o.rec||[]).forEach(([t,p])=>{if(t>0&&p>0)add.push([t,+p])});
+  if(o.pxlog!=null)cPx=o.pxlog;
+  if(add.length){const m=new Map(tpLoad().map(x=>[Math.floor(x[0]/60),x]));
+    add.filter(x=>sesOf(x[0])!=='closed').forEach(x=>m.set(Math.floor(x[0]/60),x));
+    const now=Date.now()/1000;
+    try{localStorage.setItem('sx-tp',JSON.stringify([...m.values()].filter(x=>x[0]>now-5*86400).sort((a,b)=>a[0]-b[0]).slice(-4000)))}catch(e){}}
   cErr=[o.yerr,o.terr].filter(Boolean).join(' · ');
   chart()}
 function cPoll(){if(!TB||!TB.chart)return;const y=!cY||Date.now()/1000-cYat>270;try{TB.chart(y)}catch(e){}}
@@ -621,7 +630,8 @@ function chart(){
   const hasT=tpLoad().length>0;
   $('cNote').textContent=!TB?'웹에선 마지막 계산 때까지의 시세만 보여요. 앱에서 열면 1분마다 새로 받아요.':
     !TB.chart?'앱을 새 버전으로 업데이트하면 실시간으로 보여요.':
-    (tKeys()?'주간거래 가격은 토스 현재가로, 이 화면을 켜 둔 동안 1분마다 쌓여요.':'주간거래 가격은 토스를 연결하면 보여요(야후엔 없어요).')+(cErr?' '+cErr:'');
+    (tKeys()?(cPx===false?'주간거래 자동 기록이 꺼져 있어요. 화면을 켜 둔 동안만 쌓여요.':'주간거래는 야후에 없어서 토스 가격으로 채워요. 앱이 10분마다 기록하고, 화면을 켜 두면 1분마다 더해요.'):'주간거래 가격은 토스를 연결하면 보여요(야후엔 없어요).')+(cErr?' '+cErr:'');
+  const pxb=$('cPxB');if(pxb){pxb.style.display=TB&&TB.pxlogToggle&&tKeys()&&cPx!=null?'':'none';pxb.textContent=`주간거래 자동 기록 ${cPx?'켜짐':'꺼짐'}`}
   // 그리기
   const W=sv.getBoundingClientRect().width||340,H=sv.getBoundingClientRect().height||240,pl=4,pr=52,pt=18,pb=22;
   sv.setAttribute('viewBox',`0 0 ${W} ${H}`);

@@ -403,9 +403,33 @@ final class Bridge {
                         break;
                     }
                 } catch (Exception e) { r.put("terr", "토스 현재가 실패: " + e.getMessage()); }
+                // 최근 체결 50건: 화면을 막 열었을 때 직전 몇 분~몇십 분을 채움
+                try {
+                    JSONArray tr = new Toss(act).trades("SOXL"), out = new JSONArray();
+                    for (int i = 0; i < tr.length(); i++) {
+                        JSONObject x = tr.getJSONObject(i);
+                        JSONArray p = new JSONArray();
+                        p.put(x.opt("timestamp")); p.put(x.optString("price"));
+                        out.put(p);
+                    }
+                    r.put("trades", out);
+                } catch (Exception ignored) {}
+            }
+            r.put("rec", PxLog.read(act));
+            r.put("pxlog", Auto.sp(act).getBoolean("pxlog", true));
             }
             emit("chart", r);
         });
+    }
+
+    /** 주간거래 가격 자동 기록 켜기/끄기 (주문 없음) */
+    @JavascriptInterface
+    public void pxlogToggle() {
+        if (!allowed) return;
+        boolean on = !Auto.sp(act).getBoolean("pxlog", true);
+        Auto.sp(act).edit().putBoolean("pxlog", on).apply();
+        Auto.schedule(act);
+        emit("pxlog", ok(true, on ? "주간거래 가격을 10분마다 기록해요" : "주간거래 가격 기록을 껐어요"));
     }
 
     /** 토스 현재가 한 종목 (매도 지정가 안내용). 주문과 무관. */
