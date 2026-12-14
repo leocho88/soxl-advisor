@@ -131,8 +131,8 @@ final class Auto {
             boolean want = k.equals("N") ? nt : k.startsWith("D") ? dl : on;
             if (want) setAlarm(c, k, nextTime(k)); else am.cancel(pi(c, k));
         }
-        if (sp(c).getBoolean("pxlog", true) && Sec.hasKeys(c)) setAlarm(c, "P", PxLog.next(System.currentTimeMillis()));
-        else am.cancel(pi(c, "P"));
+        if (sp(c).getBoolean("pxlog", true) && Sec.hasKeys(c)) { setAlarm(c, "P", PxLog.next(System.currentTimeMillis())); PxService.start(c); }
+        else { am.cancel(pi(c, "P")); PxService.stop(c); }
         if (!nt) am.cancel(pi(c, "N2"));
         if (!on) am.cancel(pi(c, "B2"));
         if (on) sp(c).edit().putString("next", fmt("MM/dd HH:mm", nextTime("B"))).apply();
@@ -413,7 +413,7 @@ final class Auto {
             if (!a.startsWith("sx.")) return;
             String kind = a.substring(3);
             Context app = c.getApplicationContext();
-            if (kind.equals("P")) setAlarm(app, kind, PxLog.next(System.currentTimeMillis()));
+            if (kind.equals("P")) { setAlarm(app, kind, PxLog.next(System.currentTimeMillis())); PxService.start(app); }
             else if (!kind.equals("B2") && !kind.equals("N2")) setAlarm(app, kind, nextTime(kind));       // 다음 회차 먼저 예약
             PendingResult pr = goAsync();
             new Thread(() -> { try { run(app, kind, false); } finally { pr.finish(); } }).start();

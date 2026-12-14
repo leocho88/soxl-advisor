@@ -639,8 +639,8 @@ function chart(){
   const hasT=tpLoad().length>0;
   $('cNote').textContent=!TB?'웹에선 마지막 계산 때까지의 시세만 보여요. 앱에서 열면 30초마다 새로 받아요.':
     !TB.chart?'앱을 새 버전으로 업데이트하면 실시간으로 보여요.':
-    (tKeys()?'주간거래는 야후에 없어서 토스 가격으로 그려요. 앱을 켜 두면 30초마다, 꺼져 있으면 10분마다 쌓여요.':'주간거래 가격은 토스를 연결하면 보여요(야후엔 없어요).')+(cErr?' '+cErr:'');
-  const pxb=$('cPxB');if(pxb){pxb.style.display=TB&&TB.pxlogToggle&&tKeys()&&cPx!=null?'':'none';pxb.textContent=`앱 꺼져 있을 때 10분 기록 ${cPx?'켜짐':'꺼짐'}`}
+    (tKeys()?(cPx===false?'데이마켓 기록이 꺼져 있어요. 앱을 켜 둔 동안만 30초마다 쌓여요.':'주간거래는 야후에 없어서 토스 가격으로 그려요. 데이마켓 동안 앱이 30초마다 기록해요(알림 표시).'):'주간거래 가격은 토스를 연결하면 보여요(야후엔 없어요).')+(cErr?' '+cErr:'');
+  const pxb=$('cPxB');if(pxb){pxb.style.display=TB&&TB.pxlogToggle&&tKeys()&&cPx!=null?'':'none';pxb.textContent=`데이마켓 30초 기록 ${cPx?'켜짐':'꺼짐'}`}
   // 그리기
   const W=sv.getBoundingClientRect().width||340,H=sv.getBoundingClientRect().height||240,pl=4,pr=52,pt=18,pb=22;
   sv.setAttribute('viewBox',`0 0 ${W} ${H}`);
