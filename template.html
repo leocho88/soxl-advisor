@@ -120,6 +120,8 @@ th{color:var(--g5);font-weight:500}th:first-child,td:first-child{text-align:left
 .cfig{position:relative;height:240px;margin-top:10px}.cfig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .cleg{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;color:var(--g7);margin-top:10px}.cleg span{display:inline-flex;align-items:center;gap:5px}.cleg i{width:10px;height:10px;border-radius:3px;display:inline-block}
 .seg{display:flex;gap:4px;background:var(--g1);border-radius:10px;padding:3px}.seg button{font:inherit;font-size:13px;font-weight:600;border:0;background:none;color:var(--g7);min-height:32px;padding:0 12px;border-radius:8px;cursor:pointer}.seg button[aria-pressed=true]{background:var(--card);color:var(--g9);box-shadow:0 1px 3px #0000001a}
+.tick{display:flex;align-items:center;gap:8px;width:calc(100% - 24px);margin:0 12px 10px;padding:10px 14px;border:0;border-radius:14px;background:var(--card);color:var(--g9);font:inherit;font-size:15px;cursor:pointer;text-align:left}
+.tick:empty{display:none}.tick b{font-size:17px}.tick .s{margin-left:auto;font-size:13px;color:var(--g5)}.tick::after{content:"›";color:var(--g5);font-size:18px}
 .foot{text-align:center;font-size:13px;color:var(--g5);padding:8px 24px}
 .dim{position:fixed;inset:0;background:#0007;display:none;z-index:9}
 .dim.on{display:block}
@@ -135,6 +137,7 @@ th{color:var(--g5);font-weight:500}th:first-child,td:first-child{text-align:left
 <body>
 <main class="app">
   <div class="bar"><span id="upd" class="num"></span><button id="ref" aria-label="최신 결과 불러오기">↻ 새로고침</button></div>
+  <button class="tick num" id="tick" data-go="chart" aria-label="SOXL 현재가, 차트 보기"></button>
   <div class="tabs" role="group" aria-label="매매 방식">
     <button id="mPre" aria-pressed="true">20:30 → 08:00</button>
     <button id="mReg" aria-pressed="false">정규장</button>
@@ -152,7 +155,7 @@ th{color:var(--g5);font-weight:500}th:first-child,td:first-child{text-align:left
 
   <div class="view" id="v-chart">
     <section class="card">
-      <div class="calh"><h2 class="h">SOXL 24시간</h2><div class="seg" id="cRange"><button data-r="1" aria-pressed="true">1일</button><button data-r="3" aria-pressed="false">3일</button></div></div>
+      <div class="calh"><h2 class="h">SOXL</h2><div class="seg" id="cRange"><button data-r="0" aria-pressed="true">지금 장</button><button data-r="1" aria-pressed="false">1일</button><button data-r="3" aria-pressed="false">3일</button></div></div>
       <div id="cHead"></div>
       <div class="cfig"><svg id="csvg" role="img" aria-label="SOXL 24시간 가격 차트"></svg></div>
       <div class="cleg" id="cLeg"></div>
@@ -576,7 +579,7 @@ const kst=ts=>{const p=parts(kF,ts);return {md:`${p.month}/${p.day}`,hm:`${p.hou
 function sesOf(ts){const p=etp(ts),m=p.h*60+p.mi,w=p.wd;
   if(w===6||(w===0&&m<1200)||(w===5&&m>=1200))return 'closed';
   return m<240?'day':m<570?'pre':m<960?'reg':m<1200?'post':'day'}
-let cR=1,cTimer=null,cYat=0,cY=null,cErr='',cPx=null;
+let cR=0,cTimer=null,cYat=0,cY=null,cErr='',cPx=null;
 const tpLoad=()=>{try{return JSON.parse(localStorage.getItem('sx-tp')||'[]')}catch(e){return []}};
 function cIn(o){
   if(o.yahoo&&o.yahoo.t&&o.yahoo.t.length){cY=o.yahoo;cYat=Date.now()/1000}
@@ -592,10 +595,11 @@ function cIn(o){
     try{localStorage.setItem('sx-tp',JSON.stringify([...m.values()].filter(x=>x[0]>now-5*86400).sort((a,b)=>a[0]-b[0]).slice(-12000)))}catch(e){}}
   cErr=[o.yerr,o.terr].filter(Boolean).join(' · ');
   chart()}
-function cPoll(){if(!TB||!TB.chart)return;const y=!cY||Date.now()/1000-cYat>270;try{TB.chart(y)}catch(e){}}
-function cView(on){clearInterval(cTimer);cTimer=null;
-  if(!on)return;chart();cPoll();if(TB&&TB.chart)cTimer=setInterval(()=>{if(!document.hidden)cPoll()},30000)}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cTimer)cPoll()});
+const cOn=()=>$('v-chart').classList.contains('on');
+function cPoll(){if(!TB||!TB.chart)return;const y=cOn()&&(!cY||Date.now()/1000-cYat>270);if(!y&&!tKeys())return;try{TB.chart(y)}catch(e){}}
+function cView(on){if(on){chart();cPoll()}}
+if(TB&&TB.chart)cTimer=setInterval(()=>{if(!document.hidden)cPoll()},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)cPoll()});
 function cSeries(){
   const y=cY||DATA.intraday||{t:[],c:[]},pts=y.t.map((t,i)=>({t,p:y.c[i],s:'y'}));
   const yt=new Set(pts.map(x=>Math.floor(x.t/600)));
@@ -606,9 +610,13 @@ function chart(){
   const pts=cSeries(),lastT=pts.length?pts[pts.length-1].t:0;let now=Math.max(Date.now()/1000,lastT);
   const ST=300,need=cR*86400;
   // 시세가 오래됐으면(웹·주말) 마지막 시세 시각에서 끝냄
-  if(lastT&&now-lastT>need/2)now=lastT+1800;
-  // 열린 시간 기준으로 1일/3일 거슬러 올라가며 구간(세션) 나누기, 주말은 좁게 접음
+  if(cR&&lastT&&now-lastT>need/2)now=lastT+1800;
+  // '지금 장': 지금(휴장이면 마지막 시세) 세션 하나를 처음부터 끝까지 고정 폭으로
   let end=Math.ceil(now/ST)*ST,t=end,open=0;const runs=[];
+  if(cR===0){let at=sesOf(Date.now()/1000)!=='closed'?Date.now()/1000:lastT||Date.now()/1000;const s0=sesOf(at);
+    let a=Math.floor(at/ST)*ST,b=a+ST;while(sesOf(a-ST)===s0&&at-a<86400)a-=ST;while(sesOf(b)===s0&&b-at<86400)b+=ST;
+    runs.push({a,b,s:s0});end=b;open=need}
+  // 1일/3일: 열린 시간 기준으로 거슬러 올라가며 세션 나누기, 주말은 좁게 접음
   while(open<need&&t>end-10*86400){const s=sesOf(t-ST);if(s!=='closed')open+=ST;
     const r=runs[0];if(r&&r.s===s)r.a=t-ST;else runs.unshift({a:t-ST,b:t,s});t-=ST}
   if(runs.length&&runs[0].s==='closed')runs.shift();
@@ -626,12 +634,13 @@ function chart(){
   $('cHead').innerHTML=lastP?`<span class="ses"><i style="background:${SES[cs][1]}"></i>지금 ${SES[cs][0]}</span>
    <div class="cpx num">$${lastP.p.toFixed(2)} <span class="${cl}" style="font-size:17px">${ch==null?'':`${ch>=0?'+':''}${ch.toFixed(2)}%`}</span></div>
    <div class="small num">${kst(lastP.t).md} ${kst(lastP.t).hm} · ${src}${ref?` · 기준 종가 $${ref.toFixed(2)}`:''}</div>`:'<p class="small">시세를 불러오는 중이에요</p>';
+  if(lastP)$('tick').innerHTML=`<span class="ses" style="padding:2px 7px"><i style="background:${SES[cs][1]}"></i>${SES[cs][0]}</span><span>SOXL <b>$${lastP.p.toFixed(2)}</b> <span class="${cl}">${ch==null?'':`${ch>=0?'+':''}${ch.toFixed(2)}%`}</span></span><span class="s">${kst(lastP.t).hm}</span>`;
   $('cLeg').innerHTML=['day','pre','reg','post'].map(k=>`<span><i style="background:${SES[k][1]}"></i>${SES[k][0]}</span>`).join('');
   const hasT=tpLoad().length>0;
   $('cNote').textContent=!TB?'웹에선 마지막 계산 때까지의 시세만 보여요. 앱에서 열면 30초마다 새로 받아요.':
     !TB.chart?'앱을 새 버전으로 업데이트하면 실시간으로 보여요.':
-    (tKeys()?(cPx===false?'주간거래 자동 기록이 꺼져 있어요. 화면을 켜 둔 동안만 쌓여요.':'주간거래는 야후에 없어서 토스 가격으로 채워요. 앱이 30초마다 기록해요(알림이 떠 있는 동안).'):'주간거래 가격은 토스를 연결하면 보여요(야후엔 없어요).')+(cErr?' '+cErr:'');
-  const pxb=$('cPxB');if(pxb){pxb.style.display=TB&&TB.pxlogToggle&&tKeys()&&cPx!=null?'':'none';pxb.textContent=`주간거래 자동 기록 ${cPx?'켜짐':'꺼짐'}`}
+    (tKeys()?'주간거래는 야후에 없어서 토스 가격으로 그려요. 앱을 켜 두면 30초마다, 꺼져 있으면 10분마다 쌓여요.':'주간거래 가격은 토스를 연결하면 보여요(야후엔 없어요).')+(cErr?' '+cErr:'');
+  const pxb=$('cPxB');if(pxb){pxb.style.display=TB&&TB.pxlogToggle&&tKeys()&&cPx!=null?'':'none';pxb.textContent=`앱 꺼져 있을 때 10분 기록 ${cPx?'켜짐':'꺼짐'}`}
   // 그리기
   const W=sv.getBoundingClientRect().width||340,H=sv.getBoundingClientRect().height||240,pl=4,pr=52,pt=18,pb=22;
   sv.setAttribute('viewBox',`0 0 ${W} ${H}`);
@@ -647,7 +656,7 @@ function chart(){
   for(let i=0;i<3;i++){const v=lo+(hi-lo)*(i+.5)/3,yy=sy(v);g+=`<line x1="${pl}" x2="${W-pr}" y1="${yy}" y2="${yy}" stroke="var(--g2)"/><text x="${W-pr+6}" y="${yy+4}" font-size="11" fill="var(--g5)" class="num">${v.toFixed(2)}</text>`}
   if(ref){const yy=sy(ref);g+=`<line x1="${pl}" x2="${W-pr}" y1="${yy}" y2="${yy}" stroke="var(--g5)" stroke-dasharray="3 3"/>`}
   // KST 시각 눈금
-  const step=cR===1?4:12;let lastX=-99;
+  const step=cR===0?2:cR===1?4:12;let lastX=-99;
   for(let ts=Math.ceil(start/3600)*3600;ts<=end;ts+=3600){const k=kst(ts);if(k.h%step||sesOf(ts)==='closed')continue;const xx=sx(ts);if(xx-lastX<40)continue;lastX=xx;
     g+=`<text x="${xx}" y="${H-6}" text-anchor="middle" font-size="10" fill="var(--g5)" class="num">${k.h===0||cR>1&&k.h<step?k.md:k.h+'시'}</text>`}
   // 선: 세션마다 색, 10분 넘게 비면 끊음
@@ -684,7 +693,7 @@ $('jImpB').addEventListener('click',()=>{try{const a=JSON.parse($('jImp').value)
 $('dim').addEventListener('click',hide);$('close').addEventListener('click',hide);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hide()});
 const ro=new ResizeObserver(eq);ro.observe($('eq'));
-render();go(location.hash.slice(1));
+render();go(location.hash.slice(1));chart();cPoll();
 }
 </script>
 </body>
