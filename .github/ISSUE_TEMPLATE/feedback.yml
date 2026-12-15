@@ -1,0 +1,24 @@
+name: 의견 보내기
+description: 앱을 쓰면서 불편한 점, 바라는 기능, 이상한 숫자를 알려 주세요.
+title: "[의견] "
+labels: ["feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: 공개 글이에요. 계좌번호·API 키·개인정보는 적지 마세요.
+  - type: input
+    id: kind
+    attributes:
+      label: 종류
+      placeholder: 불편해요 / 이런 기능이 있으면 / 숫자가 이상해요 / 기타
+  - type: textarea
+    id: details
+    attributes:
+      label: 내용
+      description: 어떤 화면에서 무엇을 했을 때 어땠는지 적어 주세요.
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: 앱 정보 (자동 입력)

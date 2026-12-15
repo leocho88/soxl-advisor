@@ -447,4 +447,15 @@ final class Bridge {
             emit("price", r);
         }).start();
     }
+
+    /** 참고 뉴스 새로 받기 (키 불필요, 주문과 무관) */
+    @JavascriptInterface
+    public void news() {
+        if (!allowed) return;
+        new Thread(() -> {
+            JSONObject r = new JSONObject();
+            try { r.put("items", NewsFeed.fetch()); } catch (Exception ignored) {}
+            emit("news", r);
+        }).start();
+    }
 }

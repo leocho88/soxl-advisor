@@ -222,6 +222,61 @@ def summarize(days, since=None, until=None):
             "mdd": round(float((eq - np.maximum.accumulate(eq)).min()), 1)}
 
 
+NEWS_EN = "https://news.google.com/rss/search?q=" + "(NVIDIA OR semiconductor OR SOXL OR TSMC) when:2d" + "&hl=en-US&gl=US&ceid=US:en"
+NEWS_KO = "https://news.google.com/rss/search?q=" + "(엔비디아 OR 반도체 OR SOXL) when:2d" + "&hl=ko&gl=KR&ceid=KR:ko"
+
+
+def news(limit=40):
+    """참고 뉴스(추천 계산엔 안 씀): 구글 뉴스 RSS(한·영) + 야후 종목 뉴스. 제목·출처·링크·시각만."""
+    import urllib.request, urllib.parse, email.utils, xml.etree.ElementTree as ET
+    items = []
+
+    def rss(url, lang):
+        q = url.split("?q=", 1)
+        url = q[0] + "?q=" + urllib.parse.quote(q[1].split("&", 1)[0]) + "&" + q[1].split("&", 1)[1]
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 soxl-advisor"})
+        root = ET.fromstring(urllib.request.urlopen(req, timeout=20).read())
+        for it in root.iter("item"):
+            t = (it.findtext("title") or "").strip()
+            src = (it.findtext("source") or "").strip()
+            if src and t.endswith(" - " + src):
+                t = t[: -len(src) - 3]
+            try:
+                at = int(email.utils.parsedate_to_datetime(it.findtext("pubDate")).timestamp())
+            except Exception:  # noqa
+                continue
+            items.append({"t": t, "s": src, "u": it.findtext("link") or "", "at": at, "lang": lang})
+
+    for url, lang in ((NEWS_KO, "ko"), (NEWS_EN, "en")):
+        try:
+            rss(url, lang)
+        except Exception as e:  # noqa
+            print("뉴스 RSS 생략:", lang, e)
+    try:
+        import yfinance as yf
+        for tk in ("NVDA", "SOXL", "TSM"):
+            for n in (yf.Ticker(tk).news or [])[:10]:
+                c = n.get("content", n)
+                t = c.get("title") or ""
+                u = (c.get("canonicalUrl") or {}).get("url") or c.get("link") or ""
+                at = c.get("pubDate") or c.get("providerPublishTime")
+                at = int(pd.Timestamp(at).timestamp()) if isinstance(at, str) else int(at or 0)
+                src = (c.get("provider") or {}).get("displayName") or c.get("publisher") or "Yahoo"
+                if t and u and at:
+                    items.append({"t": t, "s": src, "u": u, "at": at, "lang": "en"})
+    except Exception as e:  # noqa
+        print("야후 뉴스 생략:", e)
+    now = pd.Timestamp.now(tz="UTC").timestamp()
+    seen, out = set(), []
+    for x in sorted(items, key=lambda x: -x["at"]):
+        k = x["t"].lower()[:60]
+        if k in seen or now - x["at"] > 3 * 86400 or not x["u"].startswith("https://"):
+            continue
+        seen.add(k); out.append(x)
+    print(f"참고 뉴스 {len(out[:limit])}건")
+    return out[:limit]
+
+
 def intraday(days=5):
     """차트 탭 예비 데이터: SOXL 5분봉(프리·정규·애프터) 최근 며칠. 앱에선 실시간으로 다시 받음."""
     try:
@@ -268,7 +323,7 @@ def main():
         quote["krw"] = round(float(fx["Close"].iloc[-1]), 1)
     except Exception as e:  # noqa
         print("시세 정보 생략:", e)
-    out = {"session": session.strftime("%Y-%m-%d"), "quote": quote, "intraday": intraday(), "generated": pd.Timestamp.now(tz="Asia/Seoul").strftime("%Y-%m-%d %H:%M"),
+    out = {"session": session.strftime("%Y-%m-%d"), "quote": quote, "intraday": intraday(), "news": news(), "generated": pd.Timestamp.now(tz="Asia/Seoul").strftime("%Y-%m-%d %H:%M"),
            "thresh": THRESH, "strong": STRONG, "holdout": HOLDOUT, "cost": E.COST, "stake": E.STAKE, "modes": {}}
     EVENTS = load_events(F.index)
     for mode, feats in (("pre", fp), ("reg", fr)):
