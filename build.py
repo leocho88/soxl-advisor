@@ -162,7 +162,7 @@ def adjust_pre(prob, ret, gx):
 
 
 LOG = os.path.join(ROOT, "live_log.csv")
-EVENT_NAMES = {"FOMC": "FOMC 금리 발표", "CPI": "미국 물가(CPI) 발표", "NVDA": "엔비디아 실적 발표"}
+EVENT_NAMES = {"FOMC": "FOMC 금리 발표", "CPI": "미국 물가(CPI) 발표", "NVDA": "엔비디아 실적 발표", "PPI": "미국 생산자물가(PPI) 발표"}
 
 
 def load_events(index):
