@@ -17,6 +17,7 @@ SITE = os.path.join(ROOT, "site")
 os.makedirs(SITE, exist_ok=True)
 
 THRESH = 0.05          # 확신 기준: 확률 55% 이상 SOXL / 45% 이하 SOXS (개발 구간에서 선택)
+BEAR_MA200 = -0.10    # 12/18: SOXL이 200일선 대비 이보다 낮으면 관망
 STRONG = 0.09          # 강한 신호: 59% 이상 / 41% 이하
 START = "2014-01-01"   # 워크포워드 시작
 HOLDOUT = "2025-12-08" # 이 날짜 이후는 로직 선택에 쓰지 않은 시험 구간
@@ -344,9 +345,20 @@ def main():
         sig = signal(prob.fillna(0.5))
         # 12/9 검증: FOMC 날 적중률 2017년 이후 22~36%(두 방식 모두, 개발·시험 구간 모두) → 그날은 관망
         evm = EVENTS[mode]
+        skip = {}
         for i, d in enumerate(F.index):
             if "FOMC" in evm.get(d, ()):
                 sig[i] = 0
+        # 12/18 빗나간 날 분석: ① SOXL이 200일선보다 10% 넘게 아래(하락장)면 적중 48~50% → 두 방식 모두 관망
+        #   ② 20:30 방식은 신호가 전날 SOXL 등락과 같은 방향(추격)이면 적중·손익이 나빠서 관망. 5개 기간 중 4개에서 개선
+        ma200, r1 = F["SOXL_ma200"], F["SOXL_r1"]
+        for i, d in enumerate(F.index):
+            if not sig[i]:
+                continue
+            if ma200.iloc[i] < BEAR_MA200:
+                sig[i] = 0; skip[d] = "하락장(200일선 아래)이라 쉬어요"
+            elif mode == "pre" and np.sign(r1.iloc[i]) == sig[i]:
+                sig[i] = 0; skip[d] = "어제와 같은 방향(추격)이라 쉬어요"
         # 실전 기록이 있는 지난 날은 그날 실제로 보여 준 추천으로 표시(재계산값으로 바꿔치기하지 않음)
         lv = {}
         if os.path.exists(LOG):
@@ -390,7 +402,7 @@ def main():
                          "sp": None if spx is None or pd.isna(spx) else round(float(spx), 2),
                          "lret": None if pd.isna(rl) else round(float(rl) * 100, 2),
                          "sret": None if pd.isna(rs) else round(float(rs) * 100, 2),
-                         "reasons": reasons.get(d)})
+                         "skip": skip.get(d), "reasons": reasons.get(d)})
         strong = [x for x in days if x["strong"]]
         stats = {"dev": summarize(days, START, HOLDOUT), "hold": summarize(days, HOLDOUT),
                  "dev_strong": summarize(strong, START, HOLDOUT), "hold_strong": summarize(strong, HOLDOUT),
