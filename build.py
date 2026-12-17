@@ -17,7 +17,7 @@ SITE = os.path.join(ROOT, "site")
 os.makedirs(SITE, exist_ok=True)
 
 THRESH = 0.05          # 확신 기준: 확률 55% 이상 SOXL / 45% 이하 SOXS (개발 구간에서 선택)
-BEAR_MA200 = -0.10    # 12/18: SOXL이 200일선 대비 이보다 낮으면 관망
+BEAR_MA200 = None     # 12/18: 하락장 관망 규칙(-0.10이면 SOXL이 200일선보다 10% 넘게 아래일 때 관망). 지금 -60%대라 켜면 몇 달 내내 관망 → 레오 결정 전까지 끔
 STRONG = 0.09          # 강한 신호: 59% 이상 / 41% 이하
 START = "2014-01-01"   # 워크포워드 시작
 HOLDOUT = "2025-12-08" # 이 날짜 이후는 로직 선택에 쓰지 않은 시험 구간
@@ -355,7 +355,7 @@ def main():
         for i, d in enumerate(F.index):
             if not sig[i]:
                 continue
-            if ma200.iloc[i] < BEAR_MA200:
+            if BEAR_MA200 is not None and ma200.iloc[i] < BEAR_MA200:
                 sig[i] = 0; skip[d] = "하락장(200일선 아래)이라 쉬어요"
             elif mode == "pre" and np.sign(r1.iloc[i]) == sig[i]:
                 sig[i] = 0; skip[d] = "어제와 같은 방향(추격)이라 쉬어요"
