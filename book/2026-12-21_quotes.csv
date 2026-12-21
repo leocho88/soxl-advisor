@@ -1,0 +1,103 @@
+ts_kst,ticker,source,bid,ask,bid_size,ask_size,spread_bp,imbalance,valid,last,volume,quote_time,realtime,error
+2026-12-21 19:42:14,SOXL,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 19:42:29,SOXL,yahoo,0.0,0.0,300.0,3900.0,,-0.857,False,45.69,229792963.0,1797849747.0,,
+2026-12-21 19:42:30,SOXS,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 19:42:45,SOXS,yahoo,0.0,0.0,1000.0,600.0,,0.25,False,32.2301,131788699.0,1797849759.0,,
+2026-12-21 19:42:46,SOXX,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 19:43:01,SOXX,yahoo,531.12,532.24,1.0,1.0,21.07,0.0,False,149.03,38131056.0,1797849772.0,,
+2026-12-21 19:45:01,SOXL,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 19:45:16,SOXL,yahoo,0.0,0.0,300.0,3900.0,,-0.857,False,45.6089,229792963.0,1797849912.0,,
+2026-12-21 19:45:16,SOXS,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 19:45:31,SOXS,yahoo,0.0,0.0,1000.0,600.0,,0.25,False,32.2891,131788699.0,1797849930.0,,
+2026-12-21 19:45:31,SOXX,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 19:45:46,SOXX,yahoo,531.12,532.24,1.0,1.0,21.07,0.0,False,148.95,38131056.0,1797849938.0,,
+2026-12-21 19:48:01,SOXL,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 19:48:16,SOXL,yahoo,0.0,0.0,300.0,3900.0,,-0.857,False,45.7106,229792963.0,1797850094.0,,
+2026-12-21 19:48:16,SOXS,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 19:48:31,SOXS,yahoo,0.0,0.0,1000.0,600.0,,0.25,False,32.17,131788699.0,1797850107.0,,
+2026-12-21 19:48:31,SOXX,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 19:48:46,SOXX,yahoo,531.12,532.24,1.0,1.0,21.07,0.0,False,149.12,38131056.0,1797850107.0,,
+2026-12-21 19:51:01,SOXL,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 19:51:16,SOXL,yahoo,0.0,0.0,300.0,3900.0,,-0.857,False,45.7399,229792963.0,1797850273.0,,
+2026-12-21 19:51:16,SOXS,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 19:51:31,SOXS,yahoo,0.0,0.0,1000.0,600.0,,0.25,False,32.15,131788699.0,1797850289.0,,
+2026-12-21 19:51:31,SOXX,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 19:51:46,SOXX,yahoo,531.12,532.24,1.0,1.0,21.07,0.0,False,149.09,38131056.0,1797850253.0,,
+2026-12-21 19:54:01,SOXL,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 19:54:16,SOXL,yahoo,0.0,0.0,300.0,3900.0,,-0.857,False,45.5395,229792963.0,1797850454.0,,
+2026-12-21 19:54:16,SOXS,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 19:54:31,SOXS,yahoo,0.0,0.0,1000.0,600.0,,0.25,False,32.33,131788699.0,1797850469.0,,
+2026-12-21 19:54:31,SOXX,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 19:54:46,SOXX,yahoo,531.12,532.24,1.0,1.0,21.07,0.0,False,148.8774,38131056.0,1797850441.0,,
+2026-12-21 19:57:01,SOXL,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 19:57:16,SOXL,yahoo,0.0,0.0,300.0,3900.0,,-0.857,False,45.52,229792963.0,1797850634.0,,
+2026-12-21 19:57:16,SOXS,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 19:57:31,SOXS,yahoo,0.0,0.0,1000.0,600.0,,0.25,False,32.3105,131788699.0,1797850649.0,,
+2026-12-21 19:57:31,SOXX,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 19:57:46,SOXX,yahoo,531.12,532.24,1.0,1.0,21.07,0.0,False,148.86,38131056.0,1797850640.0,,
+2026-12-21 20:00:01,SOXL,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 20:00:16,SOXL,yahoo,0.0,0.0,300.0,3900.0,,-0.857,False,45.46,229792963.0,1797850814.0,,
+2026-12-21 20:00:16,SOXS,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 20:00:31,SOXS,yahoo,0.0,0.0,1000.0,600.0,,0.25,False,32.3198,131788699.0,1797850829.0,,
+2026-12-21 20:00:31,SOXX,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 20:00:46,SOXX,yahoo,531.12,532.24,1.0,1.0,21.07,0.0,False,148.95,38131056.0,1797850844.0,,
+2026-12-21 20:03:01,SOXL,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 20:03:16,SOXL,yahoo,0.0,0.0,300.0,3900.0,,-0.857,False,45.4721,229792963.0,1797850993.0,,
+2026-12-21 20:03:16,SOXS,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 20:03:31,SOXS,yahoo,0.0,0.0,1000.0,600.0,,0.25,False,32.33,131788699.0,1797851008.0,,
+2026-12-21 20:03:31,SOXX,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 20:03:46,SOXX,yahoo,531.12,532.24,1.0,1.0,21.07,0.0,False,148.75,38131056.0,1797850961.0,,
+2026-12-21 20:06:01,SOXL,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 20:06:16,SOXL,yahoo,0.0,0.0,300.0,3900.0,,-0.857,False,45.41,229792963.0,1797851175.0,,
+2026-12-21 20:06:16,SOXS,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 20:06:31,SOXS,yahoo,0.0,0.0,1000.0,600.0,,0.25,False,32.4109,131788699.0,1797851190.0,,
+2026-12-21 20:06:31,SOXX,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 20:06:47,SOXX,yahoo,531.12,532.24,1.0,1.0,21.07,0.0,False,148.66,38131056.0,1797851136.0,,
+2026-12-21 20:09:01,SOXL,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 20:09:16,SOXL,yahoo,0.0,0.0,300.0,3900.0,,-0.857,False,45.51,229792963.0,1797851355.0,,
+2026-12-21 20:09:16,SOXS,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 20:09:31,SOXS,yahoo,0.0,0.0,1000.0,600.0,,0.25,False,32.3009,131788699.0,1797851364.0,,
+2026-12-21 20:09:31,SOXX,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 20:09:46,SOXX,yahoo,531.12,532.24,1.0,1.0,21.07,0.0,False,148.97,38131056.0,1797851337.0,,
+2026-12-21 20:12:01,SOXL,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 20:12:16,SOXL,yahoo,0.0,0.0,300.0,3900.0,,-0.857,False,45.36,229792963.0,1797851534.0,,
+2026-12-21 20:12:16,SOXS,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 20:12:31,SOXS,yahoo,0.0,0.0,1000.0,600.0,,0.25,False,32.44,131788699.0,1797851544.0,,
+2026-12-21 20:12:31,SOXX,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 20:12:46,SOXX,yahoo,531.12,532.24,1.0,1.0,21.07,0.0,False,148.6673,38131056.0,1797851497.0,,
+2026-12-21 20:15:01,SOXL,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 20:15:16,SOXL,yahoo,0.0,0.0,300.0,3900.0,,-0.857,False,45.2001,229792963.0,1797851714.0,,
+2026-12-21 20:15:16,SOXS,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 20:15:31,SOXS,yahoo,0.0,0.0,1000.0,600.0,,0.25,False,32.58,131788699.0,1797851729.0,,
+2026-12-21 20:15:31,SOXX,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 20:15:46,SOXX,yahoo,531.12,532.24,1.0,1.0,21.07,0.0,False,148.55,38131056.0,1797851716.0,,
+2026-12-21 20:18:01,SOXL,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 20:18:16,SOXL,yahoo,0.0,0.0,300.0,3900.0,,-0.857,False,45.1095,229792963.0,1797851895.0,,
+2026-12-21 20:18:16,SOXS,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 20:18:31,SOXS,yahoo,0.0,0.0,1000.0,600.0,,0.25,False,32.61,131788699.0,1797851909.0,,
+2026-12-21 20:18:31,SOXX,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 20:18:47,SOXX,yahoo,531.12,532.24,1.0,1.0,21.07,0.0,False,148.51,38131056.0,1797851920.0,,
+2026-12-21 20:21:01,SOXL,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 20:21:16,SOXL,yahoo,0.0,0.0,300.0,3900.0,,-0.857,False,45.2005,229792963.0,1797852074.0,,
+2026-12-21 20:21:16,SOXS,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 20:21:31,SOXS,yahoo,0.0,0.0,1000.0,600.0,,0.25,False,32.55,131788699.0,1797852080.0,,
+2026-12-21 20:21:31,SOXX,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 20:21:47,SOXX,yahoo,531.12,532.24,1.0,1.0,21.07,0.0,False,148.5,38131056.0,1797852093.0,,
+2026-12-21 20:24:01,SOXL,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 20:24:16,SOXL,yahoo,0.0,0.0,300.0,3900.0,,-0.857,False,45.33,229792963.0,1797852251.0,,
+2026-12-21 20:24:16,SOXS,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 20:24:31,SOXS,yahoo,0.0,0.0,1000.0,600.0,,0.25,False,32.43,131788699.0,1797852271.0,,
+2026-12-21 20:24:31,SOXX,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 20:24:46,SOXX,yahoo,531.12,532.24,1.0,1.0,21.07,0.0,False,148.69,38131056.0,1797852243.0,,
+2026-12-21 20:27:01,SOXL,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 20:27:16,SOXL,yahoo,0.0,0.0,300.0,3900.0,,-0.857,False,45.32,229792963.0,1797852414.0,,
+2026-12-21 20:27:16,SOXS,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 20:27:31,SOXS,yahoo,0.0,0.0,1000.0,600.0,,0.25,False,32.46,131788699.0,1797852439.0,,
+2026-12-21 20:27:31,SOXX,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 20:27:46,SOXX,yahoo,531.12,532.24,1.0,1.0,21.07,0.0,False,148.69,38131056.0,1797852438.0,,
+2026-12-21 20:30:01,SOXL,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 20:30:16,SOXL,yahoo,0.0,0.0,300.0,3900.0,,-0.857,False,45.2098,229792963.0,1797852612.0,,
+2026-12-21 20:30:16,SOXS,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 20:30:31,SOXS,yahoo,0.0,0.0,1000.0,600.0,,0.25,False,32.52,131788699.0,1797852629.0,,
+2026-12-21 20:30:31,SOXX,nasdaq,,,,,,,False,,,,,"HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+2026-12-21 20:30:46,SOXX,yahoo,531.12,532.24,1.0,1.0,21.07,0.0,False,148.6,38131056.0,1797852550.0,,
