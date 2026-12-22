@@ -323,6 +323,7 @@ function toss(){
    <ul class="rows"><li><span>자동매매</span><span class="${a.on&&!a.dry?'up':''}"><b>${st}</b>${a.on?` · 1회 $${a.amt}${a.strong?' · ★만':''}`:''}</span></li>
    ${a.on&&s.next?`<li><span>다음 매수 점검</span><span class="num">${esc(s.next)}</span></li>`:''}
    ${a.on&&a.dry?`<li><span>모의 매매</span><span class="num">${s.dryDone||0}/${s.dryNeeded||10}번${(s.dryDone||0)>=(s.dryNeeded||10)?' · 실주문 가능':''}</span></li>`:''}
+   ${TB.ghSetup?`<li><span>계산 지연 대비<br><span class="small">${s.gh?'늦으면 폰이 직접 계산 시작':'늦으면 알림 · 토큰을 넣으면 자동 시작'}</span></span><span><button class="mini" data-tb="guardToggle">${s.guard?'켜짐':'꺼짐'}</button> <button class="mini" data-tb="ghSetup">${s.gh?'토큰':'토큰 넣기'}</button></span></li>`:''}
    <li><span>저녁 신호 알림</span><span><button class="mini" data-tb="notifyToggle">${s.notify?'켜짐':'꺼짐'}</button></span></li>
    ${TB.dayLogToggle?`<li><span>주간거래 시세 기록<br><span class="small">주문 없음 · 실험용</span></span><span><button class="mini" data-tb="dayLogToggle">${(s.daylog||{}).on?'켜짐':'꺼짐'}</button></span></li>
    ${(s.daylog||{}).rows?`<li><span>모은 기록</span><span class="num">${s.daylog.days}일 · ${s.daylog.rows}줄 <button class="mini" data-tb="dayLogShare">내보내기</button></span></li>`:''}`:''}

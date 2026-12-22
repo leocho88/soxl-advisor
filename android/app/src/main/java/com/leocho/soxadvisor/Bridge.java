@@ -103,6 +103,8 @@ final class Bridge {
             o.put("trades", new JSONArray(p.getString("trades", "[]")));
             o.put("pos", Auto.pos(act));
             o.put("daylog", DayLog.info(act));
+            o.put("guard", Guard.on(act));
+            o.put("gh", Guard.hasToken(act));
         } catch (Exception ignored) {}
         return o.toString();
     }
@@ -127,6 +129,49 @@ final class Bridge {
                         test();
                     }).show();
         });
+    }
+
+    // ---------------- 계산 지연 대비(GitHub 토큰) ----------------
+    @JavascriptInterface
+    public void ghSetup() {
+        if (!allowed) return;
+        act.runOnUiThread(() -> {
+            LinearLayout l = box();
+            note(l, "평일 19:58·23:08에 새 추천 계산이 안 올라와 있으면, 이 폰이 GitHub에서 계산을 직접 시작해요.\n\n"
+                    + "GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token\n"
+                    + "· Repository access: Only select repositories → soxl-advisor\n"
+                    + "· Permissions → Actions: Read and write\n"
+                    + "· Expiration: 1년\n\n토큰은 이 폰 안에만 암호화해 저장하고, 웹 화면·저장소에는 올리지 않아요. 채팅으로 보내지 마세요.");
+            EditText t = field(l, "토큰 (github_pat_로 시작)", null, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+            AlertDialog.Builder b = new AlertDialog.Builder(act).setTitle("계산 지연 대비").setView(l)
+                    .setNegativeButton("취소", null)
+                    .setPositiveButton("저장", (d, w) -> {
+                        String v = t.getText().toString().trim();
+                        if (v.isEmpty()) { emit("auto", ok(false, "토큰을 넣어 주세요")); return; }
+                        bg("auto", () -> {
+                            int code = Guard.verify(v);
+                            if (code != 200) { emit("auto", ok(false, "토큰을 확인하지 못했어요 (HTTP " + code + ")")); return; }
+                            Sec.put(act, "gh", v);
+                            Auto.sp(act).edit().putBoolean("guard", true).apply();
+                            Auto.schedule(act);
+                            emit("auto", ok(true, "저장했어요. 계산이 늦으면 폰이 직접 시작해요"));
+                        });
+                        askPermissions();
+                    });
+            if (Guard.hasToken(act)) b.setNeutralButton("토큰 지우기", (d, w) -> { Sec.put(act, "gh", null); emit("auto", ok(true, "토큰을 지웠어요. 늦으면 알림만 보내요")); });
+            b.show();
+        });
+    }
+
+    @JavascriptInterface
+    public void guardToggle() {
+        if (!allowed) return;
+        SharedPreferences p = Auto.sp(act);
+        boolean on = Guard.on(act);
+        p.edit().putBoolean("guard", !on).apply();
+        Auto.schedule(act);
+        if (!on) act.runOnUiThread(this::askPermissions);
+        emit("auto", ok(true, on ? "계산 지연 점검을 껐어요" : "계산 지연 점검을 켰어요"));
     }
 
     /** 토큰 발급 + 계좌 조회. 계좌가 여러 개면 고르게 함 */
@@ -155,7 +200,9 @@ final class Bridge {
                 .setMessage("이 폰에 저장된 토스증권 키를 지우고 자동매매도 꺼요.")
                 .setNegativeButton("취소", null)
                 .setPositiveButton("해제", (d, w) -> {
+                    String gh = Sec.get(act, "gh");   // 계산 지연 대비 토큰은 토스와 무관하니 유지
                     Sec.clear(act);
+                    if (gh != null) Sec.put(act, "gh", gh);
                     Auto.sp(act).edit().putBoolean("on", false).apply();
                     Auto.schedule(act);
                     emit("setup", ok(true, "연결을 해제했어요"));

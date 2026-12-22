@@ -89,12 +89,12 @@ final class Auto {
     static String fmt(String f, long t) { SimpleDateFormat s = new SimpleDateFormat(f, Locale.US); s.setTimeZone(KST); return s.format(t); }
     static Calendar kst() { return Calendar.getInstance(KST, Locale.KOREA); }
 
-    private static final String[] KINDS = {"B", "S", "C1", "C2", "N", "D1", "D2", "D3"};
-    private static final int[][] AT = {{20, 31}, {8, 1}, {8, 30}, {8, 55}, {19, 52}, {10, 3}, {10, 30}, {13, 0}};
+    private static final String[] KINDS = {"B", "S", "C1", "C2", "N", "D1", "D2", "D3", "G1", "G2"};
+    private static final int[][] AT = {{20, 31}, {8, 1}, {8, 30}, {8, 55}, {19, 52}, {10, 3}, {10, 30}, {13, 0}, {19, 58}, {23, 8}};
     static final int DRY_NEEDED = 10;   // 실제 주문을 켜려면 모의 매매를 이만큼 끝까지 마쳐야 함(약 2주)
 
     private static boolean dayOk(String k, int dow) {
-        if (k.equals("B") || k.equals("N") || k.startsWith("D")) return dow >= Calendar.MONDAY && dow <= Calendar.FRIDAY;
+        if (k.equals("B") || k.equals("N") || k.startsWith("D") || k.startsWith("G")) return dow >= Calendar.MONDAY && dow <= Calendar.FRIDAY;
         return dow >= Calendar.TUESDAY && dow <= Calendar.SATURDAY;
     }
 
@@ -128,7 +128,7 @@ final class Auto {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         boolean on = sp(c).getBoolean("on", false), nt = sp(c).getBoolean("notify", false), dl = sp(c).getBoolean("daylog", false);
         for (String k : KINDS) {
-            boolean want = k.equals("N") ? nt : k.startsWith("D") ? dl : on;
+            boolean want = k.equals("N") ? nt : k.startsWith("D") ? dl : k.startsWith("G") ? Guard.on(c) : on;
             if (want) setAlarm(c, k, nextTime(k)); else am.cancel(pi(c, k));
         }
         if (sp(c).getBoolean("pxlog", true) && Sec.hasKeys(c)) { setAlarm(c, "P", PxLog.next(System.currentTimeMillis())); PxService.start(c); }
@@ -187,6 +187,7 @@ final class Auto {
     static void run(Context c, String kind, boolean force) {
         try {
             if (kind.startsWith("N")) { signalNotify(c, kind); return; }
+            if (kind.startsWith("G")) { Guard.check(c, kind); return; }
             if (kind.equals("P")) {
                 if (!sp(c).getBoolean("pxlog", true)) return;
                 try { PxLog.record(c); } catch (Exception e) { /* 다음 회차에 다시 */ }
