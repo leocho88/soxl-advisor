@@ -576,7 +576,7 @@ function staleSince(){
   return null}
 function render(){
   const st=staleSince();
-  $('upd').innerHTML=`${DATA.generated.slice(5).replace('-','/')} 계산 · ${st?'<span class="stale">새 계산 지연 중</span>':`다음 ${nextRun()}`}`;
+  $('upd').innerHTML=`${DATA.generated.slice(5).replace('-','/')} 계산 · ${st?'<span class="stale">새 계산 지연 중</span> · <a href="https://github.com/leocho88/soxl-advisor/actions/workflows/daily.yml" target="_blank" rel="noopener" onclick="if(TB){location.href=this.href;return false}">직접 실행</a>':`다음 ${nextRun()}`}`;
   $('mPre').setAttribute('aria-pressed',mode==='pre');$('mReg').setAttribute('aria-pressed',mode==='reg');
   $('foot').textContent=`${DATA.generated} 업데이트 · 참고용 신호이며 투자 권유가 아니에요`;
   today();order();toss();advise();trust();journal();cal();eq();yr();
