@@ -20,7 +20,7 @@ START, END = "19:30", "20:30"
 EVERY = 180  # 초
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "book")
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
-      "Accept": "application/json, text/plain, */*", "Origin": "https://www.nasdaq.com", "Referer": "https://www.nasdaq.com/"}
+      "Accept": "application/json, text/plain, */*", "Accept-Language": "en-US,en;q=0.9", "Origin": "https://www.nasdaq.com", "Referer": "https://www.nasdaq.com/"}
 
 
 def now():
@@ -39,8 +39,22 @@ def num(x):
         return None
 
 
+def get(url, tries=2):
+    """나스닥 응답이 느린 날(12/18·12/21 전부 시간 초과)에 대비해 20초씩 2번 시도."""
+    err = None
+    for i in range(tries):
+        try:
+            r = requests.get(url, headers=UA, timeout=20)
+            r.raise_for_status()
+            return r
+        except Exception as e:  # noqa
+            err = e
+            time.sleep(3 * (i + 1))
+    raise err
+
+
 def nasdaq(t):
-    r = requests.get(f"https://api.nasdaq.com/api/quote/{t}/info?assetclass=etf", headers=UA, timeout=15)
+    r = get(f"https://api.nasdaq.com/api/quote/{t}/info?assetclass=etf")
     d = (r.json().get("data") or {})
     p = d.get("primaryData") or {}
     return {"source": "nasdaq", "last": num(p.get("lastSalePrice")), "bid": num(p.get("bidPrice")), "ask": num(p.get("askPrice")),
@@ -102,8 +116,7 @@ def flow(day, prefix):
     raw = {}
     for t in TICKERS:
         try:
-            r = requests.get(f"https://api.nasdaq.com/api/quote/{t}/extended-trading?markettype=pre&assetclass=etf&time=0",
-                             headers=UA, timeout=15)
+            r = get(f"https://api.nasdaq.com/api/quote/{t}/extended-trading?markettype=pre&assetclass=etf&time=0")
             raw[t] = r.json().get("data")
         except Exception as e:  # noqa
             raw[t] = {"error": str(e)[:200]}

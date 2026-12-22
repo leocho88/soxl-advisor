@@ -17,7 +17,7 @@ import pandas as pd
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 STAKE = 1_500              # 1회 매수 금액(달러). 모든 손익은 SOXL·SOXS 거래 통화인 달러로 계산
-COST = 0.0025              # 왕복 비용(수수료+환전 스프레드+슬리피지) 가정 0.25%
+COST = 0.0035              # 왕복 비용 0.35%: 토스 수수료 0.1%×2 + 호가 스프레드·슬리피지(12/22 호가 점검: 프리마켓 SOXL 스프레드 중앙값 0.08%)
 
 
 def safe(t):

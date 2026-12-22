@@ -22,6 +22,8 @@ DAILY = [
     "NQ=F", "ES=F", "DX-Y.NYB", "KRW=X",
     "NVDA", "TSM", "AMD", "AVGO", "MU",
     "^KS11", "005930.KS", "000660.KS", "^N225", "^TWII", "2330.TW",
+    # 그림자 기록용 거시 지표(추천엔 안 씀, shadow.py)
+    "^IRX", "^FVX", "^TYX", "CL=F", "HG=F", "GC=F", "HYG", "TLT", "LQD",
 ]
 # 시간봉(프리/애프터마켓 포함, 최근 ~730일): 20:30 KST 매수 / 08:00 KST 매도 시뮬레이션용
 HOURLY = ["SOXL", "SOXS", "SOXX", "NQ=F", "QQQ"]

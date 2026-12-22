@@ -421,6 +421,13 @@ def main():
             t["pick"], t["prob"] = row["pick"].iloc[0], float(row["prob"].iloc[0])
             t["strong"] = bool(abs(t["prob"] - 0.5) >= STRONG)
         out["modes"][mode]["live"] = [r for r in live[live["mode"] == mode].to_dict("records")]
+        if mode == "reg":
+            import shadow
+            shadow.record(F, feats, session, "FOMC" in evm.get(session, ()), fit_predict, signal, cutoff)
+            try:
+                out["shadow"] = shadow.summary(live, F["L_oc"].to_dict())
+            except Exception as e:  # noqa
+                print("그림자 요약 생략:", e)
         print(f"  {t['date']} 추천: {t['pick']} (SOXL 상승확률 {t['prob']*100:.1f}%)")
         print("  개발:", stats["dev"]); print("  시험:", stats["hold"])
 

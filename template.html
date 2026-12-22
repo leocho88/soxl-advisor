@@ -208,7 +208,7 @@ th{color:var(--g5);font-weight:500}th:first-child,td:first-child{text-align:left
       <p>20:30 방식은 전날 SOXL과 같은 방향을 쫓는 신호면 쉬어요(빗나간 날 분석, 12/18).</p>
       <p>FOMC 날은 쉬어요(2017년 이후 적중 22~36%). CPI·PPI·엔비디아 실적 날은 '변동 큰 날'로 표시만 해요.</p>
       <p>매번 어제까지의 결과로 다시 학습하고, 매일 추천은 실전 기록으로 따로 채점해요.</p>
-      <p>과거 날짜는 그날 알 수 있던 정보로만 계산했어요. 금액은 달러, 1회 $1,500, 비용 0.25% 기준이에요.</p>
+      <p>과거 날짜는 그날 알 수 있던 정보로만 계산했어요. 금액은 달러, 1회 $1,500, 비용 0.35%(수수료+호가 차이) 기준이에요.</p>
       <p>물타기·계속 보유·3~5% 손절은 모두 매일 정리보다 나빴어요. 손절은 10% 정도 사고 대비용만 권해요.</p>
     </div></details>
   </section>
@@ -411,6 +411,13 @@ function liveBox(){
    ${s.rn?`<p>최근 ${s.rn}번 적중 <b class="${s.warn==='bad'?'dn':''}">${s.rh}%</b>${s.rn<10?' · 10번 이상 쌓이면 경고를 시작해요':s.warn==='bad'?' · <b class="dn">기준(50%)보다 낮아요. 금액을 줄이거나 쉬어가세요</b>':s.warn==='low'?' · 백테스트(55%)보다 낮아요. 조심해서 보세요':' · 백테스트 수준이에요'}</p>`:''}
    <p style="font-size:13px">매일 추천을 고칠 수 없게 저장해 따로 채점해요.</p></div>`;
 }
+function shadowBox(){
+  const x=DATA.shadow;if(!x||mode!=='reg')return '';
+  const f=o=>o.trades?`${o.trades}번 중 ${o.hit}번`:'아직 결과 없음';
+  return `<div class="light" style="margin:10px 0 0;display:block"><b>실험 기록</b> <span class="small">추천에는 안 써요 · ${esc(x.since||'')}부터</span>
+   <p>${esc(x.name)}: ${f(x.shadow)} · 지금 모델: ${f(x.base)}</p>
+   <p style="font-size:13px">20~30번 쌓이면 채택할지 정해요.</p></div>`;
+}
 // ---------- 매매일지 ----------
 const JK='sx-journal';
 const jClean=x=>({id:String(x.id).slice(0,20),mode:x.mode==='reg'?'reg':'pre',date:/^\d{4}-\d{2}-\d{2}$/.test(x.date)?x.date:'2000-01-01',tk:x.tk==='SOXS'?'SOXS':'SOXL',buy:+x.buy||0,sell:+x.sell||null,qty:+x.qty||0,memo:String(x.memo||'').slice(0,200)});
@@ -491,7 +498,7 @@ function trust(){
   $('trust').innerHTML=`<h2 class="h">이 신호, 믿어도 될까요?</h2>
    <div class="light"><span class="dot" style="background:${g[0]}"></span><div><b>${g[1]}</b><p>${g[2]}</p></div></div>
    <div class="score">${sc('최근 1년',h,'실전처럼 검증')}${sc('지난 12년',d,'2014~2025년')}</div>
-   <p class="small" style="margin:12px 0 0">최근 1년 최대 낙폭 ${won(h.mdd)}</p>${liveBox()}`;
+   <p class="small" style="margin:12px 0 0">최근 1년 최대 낙폭 ${won(h.mdd)}</p>${liveBox()}${shadowBox()}`;
 }
 function months(){return [...new Set(M().days.map(x=>x.date.slice(0,7)))]}
 function cal(){

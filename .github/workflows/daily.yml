@@ -34,7 +34,7 @@ jobs:
         run: |
           git config user.name "soxl-advisor-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add live_log.csv
+          git add live_log.csv; [ -f shadow_log.csv ] && git add shadow_log.csv || true
           git diff --cached --quiet || (git commit -m "실전 예측 기록 $(TZ=Asia/Seoul date '+%m/%d %H:%M')" && git pull --rebase -q -X theirs && git push -q)
       - run: cp pwa/* site/
       - uses: actions/upload-pages-artifact@v3
