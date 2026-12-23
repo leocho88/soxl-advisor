@@ -1,0 +1,1 @@
+{"SOXL": {"error": "HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=20)"}, "SOXS": {"error": "HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=20)"}, "SOXX": {"error": "HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=20)"}}
