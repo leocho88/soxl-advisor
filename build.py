@@ -189,17 +189,22 @@ def cutoff(session, mode):
     return pd.Timestamp(f"{session:%Y-%m-%d} 09:30").tz_localize("America/New_York").tz_convert("Asia/Seoul")
 
 
-def update_live_log(session, mode, pick, prob):
-    """실전 예측 기록: 매수 시각 전까지의 마지막 예측만 남긴다(사후 수정 불가)."""
+def update_live_log(session, mode, pick, prob, px=None):
+    """실전 예측 기록: 매수 시각 전까지의 마지막 예측만 남긴다(사후 수정 불가).
+    px: 그 계산 때 매수 지정가 기준으로 보여 준 시세 {"price","time"} → 매수 시각 뒤에도 화면에 그대로 고정."""
     now = pd.Timestamp.now(tz="Asia/Seoul")
     cut = cutoff(session, mode)
-    cols = ["session", "mode", "pick", "prob", "generated"]
+    cols = ["session", "mode", "pick", "prob", "generated", "px", "px_time"]
     log = pd.read_csv(LOG, dtype=str) if os.path.exists(LOG) else pd.DataFrame(columns=cols)
+    for c in cols:
+        if c not in log.columns:
+            log[c] = None
     if now >= cut:
         return log
     key = (log["session"] == f"{session:%Y-%m-%d}") & (log["mode"] == mode)
     log = log[~key]
-    row = pd.DataFrame([[f"{session:%Y-%m-%d}", mode, pick, f"{prob:.3f}", now.strftime("%Y-%m-%d %H:%M")]], columns=cols)
+    row = pd.DataFrame([[f"{session:%Y-%m-%d}", mode, pick, f"{prob:.3f}", now.strftime("%Y-%m-%d %H:%M"),
+                         f"{px['price']:.2f}" if px else None, px["time"] if px else None]], columns=cols)
     log = pd.concat([log, row]).sort_values(["session", "mode"])
     log.to_csv(LOG, index=False)
     return log
@@ -414,13 +419,17 @@ def main():
         out["modes"][mode] = {"days": recent, "stats": stats, "yearly": yearly,
                               "pm_note": pm_note if mode == "reg" else None}
         t = days[-1]
-        live = update_live_log(session, mode, t["pick"], t["prob"])
+        live = update_live_log(session, mode, t["pick"], t["prob"], quote.get(t["pick"]))
         # 매수 시각이 지난 뒤 다시 계산돼도, 화면에는 매수 시각 전에 낸 추천을 그대로 보여 줌
         row = live[(live["session"] == f"{session:%Y-%m-%d}") & (live["mode"] == mode)]
         if len(row) and pd.Timestamp.now(tz="Asia/Seoul") >= cutoff(session, mode):
             t["pick"], t["prob"] = row["pick"].iloc[0], float(row["prob"].iloc[0])
             t["strong"] = bool(abs(t["prob"] - 0.5) >= STRONG)
-        out["modes"][mode]["live"] = [r for r in live[live["mode"] == mode].to_dict("records")]
+            # 매수 시각이 지나면 매수 지정가는 그 전에 기록한 시세로 고정(새 시세로 계속 바뀌지 않게)
+            px, pxt = row["px"].iloc[0] if "px" in row else None, row["px_time"].iloc[0] if "px_time" in row else None
+            t["buy_px"] = {"price": float(px), "time": str(pxt), "fixed": True} if isinstance(px, str) and px else {"fixed": True}
+        out["modes"][mode]["live"] = [{k: (None if isinstance(v, float) and np.isnan(v) else v) for k, v in r.items()}
+                                      for r in live[live["mode"] == mode].to_dict("records")]
         if mode == "reg":
             import shadow
             shadow.record(F, feats, session, "FOMC" in evm.get(session, ()), fit_predict, signal, cutoff)

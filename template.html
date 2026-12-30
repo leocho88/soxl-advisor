@@ -286,13 +286,15 @@ function order(){
      <p class="small" style="margin:4px 2px 0">${lv?'1분마다 토스 현재가로 다시 계산해요.':'08:00 직전 현재가 −0.5%로 다시 맞추세요.'} 안 팔리면 30분 뒤 −1%로 다시 내세요.</p>`;
   }
   // 2) 오늘 밤 매수
-  const x=q[t.pick];
+  // 매수 시각이 지나면 그 전에 기록한 시세로 고정 (나중 계산의 새 시세로 바뀌지 않게)
+  const bf=t.buy_px&&t.buy_px.fixed,x=bf?(t.buy_px.price?t.buy_px:null):q[t.pick];
+  if(t.pick!=='관망'&&bf&&!x)h+=`<p class="small" style="margin:4px 2px 0">${pre?'20:30':'개장'} 매수 시각이 지났어요.</p>`;
   if(t.pick!=='관망'&&x){
     const lim=x.price*1.005,qty=Math.floor(amt/lim);
-    h+=`<div class="px"><div><div class="t">${pre?'20:30':'개장 직후'} 매수 지정가</div><div class="pv num ${K(t.pick)==='L'?'up':'dn'}">$${lim.toFixed(2)} <small>이하</small></div></div><div style="text-align:right"><div class="t">${usd0(amt)}</div><div class="pv num">${qty}주</div></div></div>
-     <p class="small sl"><span>${esc(x.time)} $${x.price.toFixed(2)} +0.5%</span>${tKeys()&&qty>0?`<button class="mini" style="background:var(--blue);color:#fff" data-to="${t.pick}|BUY|${lim.toFixed(2)}|${qty}">토스로 매수</button>`:''}</p>
+    h+=`<div class="px"><div><div class="t">${pre?'20:30':'개장 직후'} 매수 지정가${bf?' · 확정':''}</div><div class="pv num ${K(t.pick)==='L'?'up':'dn'}">$${lim.toFixed(2)} <small>이하</small></div></div><div style="text-align:right"><div class="t">${usd0(amt)}</div><div class="pv num">${qty}주</div></div></div>
+     <p class="small sl"><span>${esc(x.time)} $${x.price.toFixed(2)} +0.5%</span>${tKeys()&&qty>0&&!bf?`<button class="mini" style="background:var(--blue);color:#fff" data-to="${t.pick}|BUY|${lim.toFixed(2)}|${qty}">토스로 매수</button>`:''}</p>
      <div class="px"><div><div class="t">${pre?'내일 08:00':'마감 5분 전'} 매도 지정가</div><div class="pv num">$${(x.price*(pre?0.995:0.997)).toFixed(2)} <small>이상</small></div></div><div style="text-align:right"><div class="t">기준</div><div class="num" style="font-weight:600">그때 현재가 ${pre?'−0.5%':'−0.3%'}</div></div></div>
-     <p class="small" style="margin:4px 2px 0">지금 가격 기준이에요. ${pre?'08:00은 애프터마켓이라 시장가가 안 되니, 직전 현재가로 다시 맞추세요.':'정규장이라 시장가도 돼요.'} 더 높은 매수호가가 있으면 그 값에 팔려요.</p>`;
+     <p class="small" style="margin:4px 2px 0">${bf?'매수 시각 전 마지막 계산 가격으로 고정했어요. ':'지금 가격 기준이에요. '}${pre?'08:00은 애프터마켓이라 시장가가 안 되니, 직전 현재가로 다시 맞추세요.':'정규장이라 시장가도 돼요.'} 더 높은 매수호가가 있으면 그 값에 팔려요.</p>`;
   }
   if(t.pick!=='관망'&&x){
     const ws=M().days.filter(d=>d.pnl!=null&&d.pick!=='관망').map(d=>d.pick==='SOXL'?d.lret:d.sret).filter(v=>v!=null);
